@@ -1,0 +1,48 @@
+groups:
+  - name: careeros_sla_alerts
+    rules:
+      - alert: CareerOSBackendDown
+        expr: up{job="careeros-backend"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "CareerOS Backend API is unreachable (Availability < 99%)"
+          description: "Prometheus cannot scrape backend:8000/metrics for more than 1 minute."
+
+      - alert: CareerOSHighErrorRate
+        expr: >
+          (
+            sum(rate(http_requests_total{job="careeros-backend",status=~"5.."}[5m]))
+            /
+            clamp_min(sum(rate(http_requests_total{job="careeros-backend"}[5m])), 0.001)
+          ) > 0.01
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: "CareerOS HTTP 5xx Error Rate exceeded 1% (STS v1.0 threshold)"
+
+      - alert: CareerOSCrudLatencyP95Breach
+        expr: >
+          histogram_quantile(
+            0.95,
+            sum(rate(http_request_duration_seconds_bucket{job="careeros-backend",handler!~".*(analyze|roadmap|skill-gap|generate).*"}[5m])) by (le)
+          ) > 2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Non-AI API p95 response time exceeded 2 seconds"
+
+      - alert: CareerOSAiLatencyP95Breach
+        expr: >
+          histogram_quantile(
+            0.95,
+            sum(rate(http_request_duration_seconds_bucket{job="careeros-backend",handler=~".*(analyze|roadmap|skill-gap|generate).*"}[5m])) by (le)
+          ) > 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "AI endpoint p95 response time exceeded 10 seconds"

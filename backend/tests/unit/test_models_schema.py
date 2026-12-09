@@ -1,0 +1,78 @@
+from sqlalchemy.dialects.postgresql import JSONB, UUID
+
+from app.core.database import Base
+from app.modules.ai_gateway import models as ai_gateway_models  # noqa: F401
+from app.modules.audit import models as audit_models  # noqa: F401
+from app.modules.auth import models as auth_models  # noqa: F401
+from app.modules.career import models as career_models  # noqa: F401
+from app.modules.portfolio import models as portfolio_models  # noqa: F401
+from app.modules.profile import models as profile_models  # noqa: F401
+from app.modules.resume import models as resume_models  # noqa: F401
+from app.modules.subscription import models as subscription_models  # noqa: F401
+
+EXPECTED_TABLES = {
+    "users",
+    "user_profiles",
+    "experiences",
+    "educations",
+    "certifications",
+    "skills",
+    "user_skills",
+    "resumes",
+    "resume_analysis",
+    "portfolios",
+    "career_roadmaps",
+    "skill_gaps",
+    "subscriptions",
+    "payments",
+    "ai_usage_logs",
+    "audit_logs",
+}
+
+
+def test_all_16_ddd_tables_registered() -> None:
+    registered = set(Base.metadata.tables.keys())
+    assert registered == EXPECTED_TABLES
+    assert len(registered) == 16
+
+
+def test_every_table_uses_uuid_primary_key_and_utc_created_at() -> None:
+    for table_name, table in Base.metadata.tables.items():
+        pk_columns = list(table.primary_key.columns)
+        assert len(pk_columns) == 1, f"{table_name} must have a single-column primary key"
+        assert isinstance(pk_columns[0].type, UUID), f"{table_name}.id must be UUID"
+
+        assert "created_at" in table.c, f"{table_name} must include created_at"
+        assert table.c.created_at.type.timezone is True, f"{table_name}.created_at must be UTC"
+
+
+def test_key_constraints_and_jsonb_columns() -> None:
+    resume_analysis = Base.metadata.tables["resume_analysis"]
+    assert isinstance(resume_analysis.c.recommendations.type, JSONB)
+    assert isinstance(resume_analysis.c.score_breakdown.type, JSONB)
+    assert any(
+        "ats_score" in str(c.sqltext)
+        for c in resume_analysis.constraints
+        if hasattr(c, "sqltext")
+    )
+
+    skill_gaps = Base.metadata.tables["skill_gaps"]
+    assert isinstance(skill_gaps.c.missing_skills.type, JSONB)
+    assert any(
+        "readiness_score" in str(c.sqltext)
+        for c in skill_gaps.constraints
+        if hasattr(c, "sqltext")
+    )
+
+    portfolios = Base.metadata.tables["portfolios"]
+    assert {"portfolio_url", "pdf_url", "qr_url", "slug", "template"}.issubset(
+        set(portfolios.c.keys())
+    )
+
+    ai_usage_logs = Base.metadata.tables["ai_usage_logs"]
+    index_names = {idx.name for idx in ai_usage_logs.indexes}
+    assert "idx_ai_usage_user_month_status" in index_names
+
+    audit_logs = Base.metadata.tables["audit_logs"]
+    assert "metadata" in audit_logs.c
+    assert isinstance(audit_logs.c.metadata.type, JSONB)

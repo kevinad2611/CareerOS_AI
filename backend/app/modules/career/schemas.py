@@ -1,0 +1,119 @@
+import uuid
+from datetime import datetime
+from enum import StrEnum
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class GapPriority(StrEnum):
+    HIGH = "high"
+    MEDIUM = "medium"
+    LOW = "low"
+
+
+class RoadmapQuarter(StrEnum):
+    Q1 = "Q1"
+    Q2 = "Q2"
+    Q3 = "Q3"
+    Q4 = "Q4"
+
+
+class RoadmapMilestone(BaseModel):
+    month: int = Field(..., ge=1, le=12)
+    quarter: RoadmapQuarter
+    title: str = Field(..., min_length=3, max_length=160)
+    action: str = Field(..., min_length=10, max_length=600)
+    deliverable: str = Field(..., min_length=3, max_length=300)
+    completed: bool = False
+
+
+class CertificationSuggestion(BaseModel):
+    name: str = Field(..., min_length=2, max_length=200)
+    issuer: str = Field(..., min_length=2, max_length=120)
+    target_quarter: RoadmapQuarter | None = None
+    priority: GapPriority = GapPriority.HIGH
+    reason: str = Field(..., min_length=5, max_length=500)
+
+
+class CareerRoadmapLLMOutput(BaseModel):
+    """Strict output schema enforcing FR-016 (>= 12 concrete actions across 12 months)."""
+
+    roadmap: list[RoadmapMilestone] = Field(..., min_length=12, max_length=24)
+    certification_suggestions: list[CertificationSuggestion] = Field(
+        ...,
+        min_length=2,
+        max_length=8,
+    )
+
+
+class MissingSkillItem(BaseModel):
+    skill: str = Field(..., min_length=1, max_length=120)
+    current_level: str = Field(..., min_length=1, max_length=40)
+    required_level: str = Field(..., min_length=1, max_length=40)
+    priority: GapPriority
+    recommended_action: str = Field(..., min_length=5, max_length=500)
+
+
+class SkillGapLLMOutput(BaseModel):
+    """Strict output schema for FR-017 Skill Gap Analysis."""
+
+    readiness_score: int = Field(..., ge=0, le=100)
+    matched_skills: list[str] = Field(default_factory=list, max_length=50)
+    missing_skills: list[MissingSkillItem] = Field(..., min_length=1, max_length=30)
+    certification_suggestions: list[CertificationSuggestion] = Field(
+        ...,
+        min_length=2,
+        max_length=8,
+    )
+
+
+class CareerRoadmapRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    current_role: str = Field(..., min_length=2, max_length=120)
+    target_role: str = Field(..., min_length=2, max_length=120)
+    resume_id: uuid.UUID | None = None
+
+
+class CareerRoadmapResponse(BaseModel):
+    roadmap_id: uuid.UUID
+    current_role: str
+    target_role: str
+    duration_months: int
+    roadmap: list[RoadmapMilestone]
+    certification_suggestions: list[CertificationSuggestion]
+    model_used: str
+    created_at: datetime
+
+
+class MilestoneToggleRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    index: int = Field(..., ge=0, le=23)
+    completed: bool
+
+
+class SkillGapRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    current_role: str = Field(..., min_length=2, max_length=120)
+    target_role: str = Field(..., min_length=2, max_length=120)
+    current_skills: list[str] = Field(default_factory=list, max_length=60)
+    roadmap_id: uuid.UUID | None = None
+
+
+class SkillGapResponse(BaseModel):
+    skill_gap_id: uuid.UUID
+    current_role: str
+    target_role: str
+    readiness_score: int
+    matched_skills: list[str]
+    missing_skills: list[MissingSkillItem]
+    certification_suggestions: list[CertificationSuggestion]
+    model_used: str
+    created_at: datetime
+
+
+class CareerStateResponse(BaseModel):
+    latest_roadmap: CareerRoadmapResponse | None = None
+    latest_skill_gap: SkillGapResponse | None = None
