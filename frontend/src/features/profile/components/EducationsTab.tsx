@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { getProfileDict, useI18n } from "@/lib/i18n";
 import type { EducationItem } from "../schemas";
 
 interface EducationsTabProps {
@@ -13,6 +14,9 @@ interface EducationsTabProps {
 }
 
 export function EducationsTab({ items, onChange }: EducationsTabProps) {
+  const { locale, isVi } = useI18n();
+  const t = getProfileDict(locale).educations;
+
   function handleAdd() {
     onChange([
       ...items,
@@ -27,9 +31,7 @@ export function EducationsTab({ items, onChange }: EducationsTabProps) {
   }
 
   function handleUpdate(index: number, patch: Partial<EducationItem>) {
-    onChange(
-      items.map((item, idx) => (idx === index ? { ...item, ...patch } : item)),
-    );
+    onChange(items.map((item, idx) => (idx === index ? { ...item, ...patch } : item)));
   }
 
   function handleRemove(index: number) {
@@ -38,26 +40,26 @@ export function EducationsTab({ items, onChange }: EducationsTabProps) {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <p className="text-sm text-text-secondary">
-          Cập nhật nền tảng đào tạo đại học, cao đẳng hoặc chương trình chuyên sâu.
+          {isVi
+            ? "Cập nhật nền tảng đào tạo đại học, cao đẳng hoặc chương trình chuyên sâu."
+            : "Add your university degrees, diplomas, or specialized training programs."}
         </p>
         <Button type="button" size="sm" onClick={handleAdd}>
           <Plus className="mr-1.5 h-4 w-4" />
-          Thêm học vấn
+          {t.addBtn}
         </Button>
       </div>
 
       {items.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border p-10 text-center">
           <GraduationCap className="h-10 w-10 text-text-muted" />
-          <h3 className="mt-3 text-base font-semibold">Chưa có thông tin học vấn</h3>
-          <p className="mt-1 text-sm text-text-secondary">
-            Thêm trường và chuyên ngành của bạn để hoàn thiện hồ sơ Portfolio.
-          </p>
+          <h3 className="mt-3 text-base font-semibold">{t.title}</h3>
+          <p className="mt-1 text-sm text-text-secondary">{t.empty}</p>
           <Button type="button" className="mt-4" onClick={handleAdd}>
             <Plus className="mr-1.5 h-4 w-4" />
-            Thêm học vấn đầu tiên
+            {t.addBtn}
           </Button>
         </div>
       ) : (
@@ -66,7 +68,7 @@ export function EducationsTab({ items, onChange }: EducationsTabProps) {
             <CardContent className="space-y-4 p-5">
               <div className="flex items-center justify-between">
                 <span className="font-mono text-xs font-semibold text-text-muted">
-                  HỌC VẤN #{index + 1}
+                  #{index + 1} · {t.title.toUpperCase()}
                 </span>
                 <Button
                   type="button"
@@ -74,6 +76,7 @@ export function EducationsTab({ items, onChange }: EducationsTabProps) {
                   size="sm"
                   onClick={() => handleRemove(index)}
                   className="text-error hover:bg-error/10"
+                  aria-label={t.remove}
                 >
                   <Trash2 className="h-4 w-4" />
                 </Button>
@@ -81,33 +84,33 @@ export function EducationsTab({ items, onChange }: EducationsTabProps) {
 
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-1.5 md:col-span-2">
-                  <Label>Trường / Cơ sở đào tạo *</Label>
+                  <Label>{t.school} *</Label>
                   <Input
                     value={edu.institution}
                     onChange={(e) => handleUpdate(index, { institution: e.target.value })}
-                    placeholder="VD: Đại học Bách Khoa TP.HCM"
+                    placeholder={isVi ? "VD: Đại học Bách Khoa TP.HCM" : "e.g. HCMUT / Stanford University"}
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Bằng cấp *</Label>
+                  <Label>{t.degree} *</Label>
                   <Input
                     value={edu.degree}
                     onChange={(e) => handleUpdate(index, { degree: e.target.value })}
-                    placeholder="VD: Kỹ sư / Cử nhân"
+                    placeholder={isVi ? "VD: Kỹ sư / Cử nhân" : "e.g. Bachelor of Engineering"}
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Chuyên ngành</Label>
+                  <Label>{t.field}</Label>
                   <Input
                     value={edu.field_of_study ?? ""}
                     onChange={(e) =>
                       handleUpdate(index, { field_of_study: e.target.value || null })
                     }
-                    placeholder="VD: Khoa học Máy tính"
+                    placeholder={isVi ? "VD: Khoa học Máy tính" : "e.g. Computer Science"}
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Năm bắt đầu</Label>
+                  <Label>{t.startYear}</Label>
                   <Input
                     type="number"
                     value={edu.start_year ?? ""}
@@ -120,7 +123,7 @@ export function EducationsTab({ items, onChange }: EducationsTabProps) {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Năm tốt nghiệp</Label>
+                  <Label>{t.endYear}</Label>
                   <Input
                     type="number"
                     value={edu.end_year ?? ""}

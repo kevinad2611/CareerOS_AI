@@ -1,4 +1,5 @@
 import { apiRequest } from "@/lib/api-client";
+import type { Locale } from "@/lib/i18n";
 import {
   careerRoadmapResponseSchema,
   careerStateResponseSchema,
@@ -19,6 +20,7 @@ export async function fetchLatestCareerState(): Promise<CareerState> {
 export async function generateCareerRoadmap(input: {
   current_role: string;
   target_role: string;
+  language?: Locale;
 }): Promise<CareerRoadmap> {
   const res = await apiRequest("/career/roadmap", {
     method: "POST",
@@ -33,6 +35,7 @@ export async function analyzeSkillGapRequest(input: {
   target_role: string;
   current_skills?: string[];
   roadmap_id?: string;
+  language?: Locale;
 }): Promise<SkillGapAnalysis> {
   const res = await apiRequest("/career/skill-gap", {
     method: "POST",

@@ -1,29 +1,39 @@
 "use client";
 
+import { getAuthDict, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 interface PasswordStrengthBarProps {
   password: string;
 }
 
-function evaluateStrength(password: string): { score: number; label: string; color: string } {
-  if (!password) {
-    return { score: 0, label: "Chưa nhập mật khẩu", color: "bg-border" };
-  }
+export function PasswordStrengthBar({ password }: PasswordStrengthBarProps) {
+  const { locale } = useI18n();
+  const t = getAuthDict(locale).register;
+
   let score = 0;
   if (password.length >= 8) score += 1;
   if (/[A-Z]/.test(password) && /[a-z]/.test(password)) score += 1;
   if (/\d/.test(password)) score += 1;
   if (/[^A-Za-z0-9]/.test(password) && password.length >= 10) score += 1;
 
-  if (score <= 1) return { score: 1, label: "Yếu", color: "bg-error" };
-  if (score === 2) return { score: 2, label: "Trung bình", color: "bg-warning" };
-  if (score === 3) return { score: 3, label: "Khá mạnh", color: "bg-info" };
-  return { score: 4, label: "Rất mạnh", color: "bg-success" };
-}
+  const color =
+    score === 0
+      ? "bg-border"
+      : score === 1
+        ? "bg-error"
+        : score === 2
+          ? "bg-warning"
+          : score === 3
+            ? "bg-info"
+            : "bg-success";
 
-export function PasswordStrengthBar({ password }: PasswordStrengthBarProps) {
-  const { score, label, color } = evaluateStrength(password);
+  const label =
+    score === 0
+      ? locale === "vi"
+        ? "Chưa nhập mật khẩu"
+        : "Not entered"
+      : t.strengthLevels[Math.min(3, score - 1)];
 
   return (
     <div className="space-y-1.5">
@@ -39,7 +49,7 @@ export function PasswordStrengthBar({ password }: PasswordStrengthBarProps) {
         ))}
       </div>
       <p className="text-xs text-text-secondary">
-        Độ mạnh mật khẩu: <span className="font-medium text-foreground">{label}</span>
+        {t.strengthLabel} <span className="font-medium text-foreground">{label}</span>
       </p>
     </div>
   );

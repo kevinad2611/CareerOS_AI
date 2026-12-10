@@ -5,6 +5,7 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.core.i18n import OutputLanguage
 from app.modules.profile.schemas import CertificationItem, EducationItem, ExperienceItem
 
 _SLUG_REGEX = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -40,6 +41,7 @@ class PortfolioContentLLMOutput(BaseModel):
     highlights: list[PortfolioHighlight] = Field(..., min_length=2, max_length=6)
     projects: list[PortfolioProject] = Field(..., min_length=2, max_length=8)
     call_to_action: str = Field(..., min_length=5, max_length=250)
+    language: OutputLanguage = OutputLanguage.VI
 
 
 class PortfolioGenerateRequest(BaseModel):
@@ -48,6 +50,7 @@ class PortfolioGenerateRequest(BaseModel):
     template: PortfolioTemplate
     slug: str | None = Field(default=None, min_length=3, max_length=80)
     resume_id: uuid.UUID | None = None
+    language: OutputLanguage = OutputLanguage.VI
 
     @field_validator("slug")
     @classmethod

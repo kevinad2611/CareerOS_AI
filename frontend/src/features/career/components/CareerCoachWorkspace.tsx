@@ -4,9 +4,9 @@ import { ArrowRight, Compass, Sparkles } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { AiProgressStepper } from "@/components/shared/AiProgressStepper";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { OutputLanguageSelector } from "@/components/shared/OutputLanguageSelector";
 import { QuotaBanner } from "@/components/shared/QuotaBanner";
 import { UpgradePaywallModal } from "@/components/shared/UpgradePaywallModal";
-import { useSubscriptionStatusQuery } from "@/features/subscription/hooks/use-subscription";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -14,7 +14,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useUserProfileQuery } from "@/features/profile/hooks/use-profile";
+import { useSubscriptionStatusQuery } from "@/features/subscription/hooks/use-subscription";
 import { ApiClientError } from "@/lib/api-client";
+import { getCareerDict, getCommonDict, useI18n, type Locale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import {
   useAnalyzeSkillGapMutation,
@@ -29,12 +31,6 @@ import { SkillGapTab } from "./SkillGapTab";
 
 type CareerTab = "roadmap" | "skill-gap" | "certifications";
 
-const COACH_STEPS = [
-  "Bước 1: Truy vấn chuẩn kỹ năng Qdrant + BGE-M3",
-  "Bước 2: Thiết kế lộ trình 12 tháng (>= 12 hành động cụ thể)",
-  "Bước 3: Đối chiếu Skill Gap và đề xuất chứng chỉ mục tiêu",
-] as const;
-
 const ROLE_PRESETS = [
   { current: "IT Support", target: "Cloud Security Engineer" },
   { current: "OT Engineer", target: "OT/ICS Security Architect" },
@@ -44,6 +40,10 @@ const ROLE_PRESETS = [
 ] as const;
 
 export function CareerCoachWorkspace() {
+  const { locale, isVi } = useI18n();
+  const t = getCareerDict(locale);
+  const outLang = getCommonDict(locale).outputLanguage;
+
   const profileQuery = useUserProfileQuery();
   const subQuery = useSubscriptionStatusQuery();
   const careerQuery = useLatestCareerQuery();
@@ -53,9 +53,14 @@ export function CareerCoachWorkspace() {
 
   const [currentRole, setCurrentRole] = useState("");
   const [targetRole, setTargetRole] = useState("");
+  const [outputLanguage, setOutputLanguage] = useState<Locale>(locale);
   const [activeTab, setActiveTab] = useState<CareerTab>("roadmap");
   const [formError, setFormError] = useState<string | null>(null);
   const [paywallOpen, setPaywallOpen] = useState(false);
+
+  useEffect(() => {
+    setOutputLanguage(locale);
+  }, [locale]);
 
   useEffect(() => {
     if (profileQuery.data && !currentRole && !targetRole) {
@@ -67,7 +72,6 @@ export function CareerCoachWorkspace() {
   const isGenerating = roadmapMutation.isPending || skillGapMutation.isPending;
   const roadmap = careerQuery.data?.latest_roadmap ?? null;
   const skillGap = careerQuery.data?.latest_skill_gap ?? null;
-
   const mergedCerts =
     roadmap?.certification_suggestions ?? skillGap?.certification_suggestions ?? [];
 
@@ -79,15 +83,19 @@ export function CareerCoachWorkspace() {
       target_role: targetRole,
     });
     if (!parsed.success) {
-      setFormError(parsed.error.issues[0]?.message ?? "Vui lòng nhập đầy đủ vai trò.");
+      setFormError(t.validationError);
       return;
     }
 
     try {
-      const createdRoadmap = await roadmapMutation.mutateAsync(parsed.data);
+      const createdRoadmap = await roadmapMutation.mutateAsync({
+        ...parsed.data,
+        language: outputLanguage,
+      });
       await skillGapMutation.mutateAsync({
         ...parsed.data,
         roadmap_id: createdRoadmap.roadmap_id,
+        language: outputLanguage,
       });
     } catch (error) {
       if (error instanceof ApiClientError && error.status === 402) {
@@ -110,41 +118,55 @@ export function CareerCoachWorkspace() {
         <CardContent className="space-y-4 p-5">
           {formError ? <Alert variant="error">{formError}</Alert> : null}
 
-          <form onSubmit={handleGenerate} className="grid gap-3 lg:grid-cols-12">
-            <div className="space-y-1.5 lg:col-span-4">
-              <Label htmlFor="career-current-role">Vị trí hiện tại (Current Role)</Label>
-              <Input
-                id="career-current-role"
-                value={currentRole}
-                onChange={(e) => setCurrentRole(e.target.value)}
-                placeholder="VD: IT Support"
-              />
+          <form onSubmit={handleGenerate} className="space-y-4">
+            <div className="grid gap-3 lg:grid-cols-12">
+              <div className="space-y-1.5 lg:col-span-5">
+                <Label htmlFor="career-current-role">{t.currentRoleLabel}</Label>
+                <Input
+                  id="career-current-role"
+                  value={currentRole}
+                  onChange={(e) => setCurrentRole(e.target.value)}
+                  placeholder={t.currentRolePlaceholder}
+                />
+              </div>
+
+              <div className="hidden items-end justify-center pb-2.5 text-text-muted lg:col-span-1 lg:flex">
+                <ArrowRight className="h-5 w-5" />
+              </div>
+
+              <div className="space-y-1.5 lg:col-span-6">
+                <Label htmlFor="career-target-role">{t.targetRoleLabel}</Label>
+                <Input
+                  id="career-target-role"
+                  value={targetRole}
+                  onChange={(e) => setTargetRole(e.target.value)}
+                  placeholder={t.targetRolePlaceholder}
+                />
+              </div>
             </div>
 
-            <div className="hidden items-end justify-center pb-2.5 text-text-muted lg:col-span-1 lg:flex">
-              <ArrowRight className="h-5 w-5" />
-            </div>
-
-            <div className="space-y-1.5 lg:col-span-4">
-              <Label htmlFor="career-target-role">Vị trí mục tiêu (Target Role)</Label>
-              <Input
-                id="career-target-role"
-                value={targetRole}
-                onChange={(e) => setTargetRole(e.target.value)}
-                placeholder="VD: Cloud Security Engineer"
-              />
-            </div>
-
-            <div className="flex items-end lg:col-span-3">
-              <Button type="submit" className="w-full" disabled={isGenerating}>
-                <Sparkles className="mr-2 h-4 w-4" />
-                Tạo lộ trình &amp; Skill Gap
-              </Button>
+            <div className="grid gap-4 lg:grid-cols-12">
+              <div className="lg:col-span-6">
+                <OutputLanguageSelector
+                  id="career-output-language"
+                  label={outLang.careerLabel}
+                  helperText={outLang.careerHelper}
+                  value={outputLanguage}
+                  onChange={setOutputLanguage}
+                  disabled={isGenerating}
+                />
+              </div>
+              <div className="flex items-end lg:col-span-6">
+                <Button type="submit" className="w-full" disabled={isGenerating}>
+                  <Sparkles className="mr-2 h-4 w-4" />
+                  {t.generateRoadmapCta} &amp; Skill Gap
+                </Button>
+              </div>
             </div>
           </form>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-text-muted">Gợi ý nhanh:</span>
+            <span className="text-xs text-text-muted">{isVi ? "Gợi ý nhanh:" : "Quick presets:"}</span>
             {ROLE_PRESETS.map((preset) => (
               <button
                 key={preset.target}
@@ -163,18 +185,15 @@ export function CareerCoachWorkspace() {
       </Card>
 
       {isGenerating ? (
-        <AiProgressStepper
-          title="AI Career Coach đang thiết kế lộ trình 12 tháng & Skill Gap..."
-          steps={COACH_STEPS}
-        />
+        <AiProgressStepper title={t.roadmapStepperTitle} steps={t.roadmapSteps} />
       ) : careerQuery.isLoading ? (
         <Skeleton className="h-72 w-full" />
       ) : !roadmap && !skillGap ? (
         <EmptyState
           icon={Compass}
-          title="Chưa có lộ trình sự nghiệp 12 tháng"
-          description="Nhập Current Role và Target Role ở trên để nhận lộ trình >= 12 hành động cụ thể cùng phân tích Skill Gap."
-          ctaLabel="Cập nhật kỹ năng trong Profile"
+          title={t.roadmapTab.emptyTitle}
+          description={t.roadmapTab.emptyDesc}
+          ctaLabel={t.roadmapTab.emptyCta}
           ctaHref="/profile"
         />
       ) : (
@@ -182,9 +201,9 @@ export function CareerCoachWorkspace() {
           <div className="flex gap-2 overflow-x-auto border-b border-border pb-2">
             {(
               [
-                { id: "roadmap", label: "12-Month Roadmap" },
-                { id: "skill-gap", label: "Skill Gap Analysis" },
-                { id: "certifications", label: "Certification Suggestions" },
+                { id: "roadmap", label: t.tabs.roadmap },
+                { id: "skill-gap", label: t.tabs.skillGap },
+                { id: "certifications", label: t.tabs.certifications },
               ] as const
             ).map((tab) => (
               <button
@@ -208,29 +227,19 @@ export function CareerCoachWorkspace() {
               roadmap={roadmap}
               isToggling={toggleMutation.isPending}
               onToggleMilestone={(index, completed) =>
-                toggleMutation.mutate({
-                  roadmap_id: roadmap.roadmap_id,
-                  index,
-                  completed,
-                })
+                toggleMutation.mutate({ roadmap_id: roadmap.roadmap_id, index, completed })
               }
             />
           ) : null}
 
-          {activeTab === "skill-gap" && skillGap ? (
-            <SkillGapTab skillGap={skillGap} />
-          ) : null}
-
+          {activeTab === "skill-gap" && skillGap ? <SkillGapTab skillGap={skillGap} /> : null}
           {activeTab === "certifications" ? (
             <CertificationsTab certifications={mergedCerts} />
           ) : null}
         </div>
       )}
 
-      <UpgradePaywallModal
-        open={paywallOpen}
-        onClose={() => setPaywallOpen(false)}
-      />
+      <UpgradePaywallModal open={paywallOpen} onClose={() => setPaywallOpen(false)} />
     </div>
   );
 }

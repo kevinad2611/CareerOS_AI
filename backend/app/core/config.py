@@ -56,7 +56,7 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     anthropic_model_primary: str = "claude-sonnet-4-20250514"
     gemini_api_key: str = ""
-    gemini_model_primary: str = "gemini-2.5-pro"
+    gemini_model_primary: str = "gemini-3.5-flash-lite"
     ollama_base_url: str = "http://localhost:11434"
     ollama_model_classifier: str = "llama3.2:3b"
     ai_request_timeout_seconds: float = 7.5

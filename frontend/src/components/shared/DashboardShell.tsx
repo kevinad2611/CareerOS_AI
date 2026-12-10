@@ -15,18 +15,11 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
+import { LanguageSwitcher } from "@/components/shared/LanguageSwitcher";
 import { Button } from "@/components/ui/button";
 import { useLogoutMutation } from "@/features/auth/hooks/use-auth";
+import { getCommonDict, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-
-const NAV_ITEMS = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/profile", label: "Hồ sơ cá nhân", icon: User },
-  { href: "/resume", label: "AI Resume Analyzer", icon: FileText },
-  { href: "/career", label: "AI Career Coach", icon: Compass },
-  { href: "/portfolio", label: "AI Portfolio", icon: Globe },
-  { href: "/billing", label: "Gói & Thanh toán", icon: CreditCard },
-] as const;
 
 interface DashboardShellProps {
   children: ReactNode;
@@ -36,7 +29,18 @@ export function DashboardShell({ children }: DashboardShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const logoutMutation = useLogoutMutation();
+  const { locale } = useI18n();
+  const t = getCommonDict(locale);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const navItems = [
+    { href: "/dashboard", label: t.nav.dashboard, icon: LayoutDashboard },
+    { href: "/profile", label: t.nav.profile, icon: User },
+    { href: "/resume", label: t.nav.resume, icon: FileText },
+    { href: "/career", label: t.nav.career, icon: Compass },
+    { href: "/portfolio", label: t.nav.portfolio, icon: Globe },
+    { href: "/billing", label: t.nav.billing, icon: CreditCard },
+  ] as const;
 
   async function handleLogout() {
     try {
@@ -48,7 +52,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
 
   const navContent = (
     <nav className="flex flex-1 flex-col gap-1 px-3 py-4">
-      {NAV_ITEMS.map((item) => {
+      {navItems.map((item) => {
         const Icon = item.icon;
         const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
         return (
@@ -89,7 +93,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
             className="w-full justify-start text-text-secondary hover:text-error"
           >
             <LogOut className="mr-2 h-4 w-4" />
-            Đăng xuất
+            {t.shell.logout}
           </Button>
         </div>
       </aside>
@@ -107,20 +111,21 @@ export function DashboardShell({ children }: DashboardShellProps) {
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
                 className="flex h-9 w-9 items-center justify-center rounded-md text-text-secondary hover:bg-surface-muted"
-                aria-label="Đóng menu"
+                aria-label={t.shell.closeMenu}
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
             {navContent}
-            <div className="border-t border-border p-3">
+            <div className="space-y-3 border-t border-border p-3">
+              <LanguageSwitcher className="w-full justify-center" />
               <Button
                 variant="ghost"
                 onClick={handleLogout}
                 className="w-full justify-start text-text-secondary hover:text-error"
               >
                 <LogOut className="mr-2 h-4 w-4" />
-                Đăng xuất
+                {t.shell.logout}
               </Button>
             </div>
           </aside>
@@ -128,21 +133,26 @@ export function DashboardShell({ children }: DashboardShellProps) {
       ) : null}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border bg-surface/95 px-4 backdrop-blur lg:px-8">
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(true)}
-            className="flex h-10 w-10 items-center justify-center rounded-md text-foreground hover:bg-surface-muted lg:hidden"
-            aria-label="Mở menu điều hướng"
-          >
-            <Menu className="h-5 w-5" />
-          </button>
-          <div className="text-sm font-medium text-text-secondary">
-            CareerOS AI Workspace
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-border bg-surface/95 px-4 backdrop-blur lg:px-8">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="flex h-10 w-10 items-center justify-center rounded-md text-foreground hover:bg-surface-muted lg:hidden"
+              aria-label={t.shell.openMenu}
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+            <div className="text-sm font-medium text-text-secondary">
+              {t.shell.workspace}
+            </div>
           </div>
-          <Button size="sm" variant="outline" asChild>
-            <Link href="/profile">Cập nhật hồ sơ</Link>
-          </Button>
+          <div className="flex items-center gap-2.5">
+            <LanguageSwitcher />
+            <Button size="sm" variant="outline" asChild className="hidden sm:inline-flex">
+              <Link href="/profile">{t.shell.updateProfile}</Link>
+            </Button>
+          </div>
         </header>
 
         <main className="mx-auto w-full max-w-7xl flex-1 p-4 md:p-6 lg:p-8">

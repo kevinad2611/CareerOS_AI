@@ -4,6 +4,8 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.core.i18n import OutputLanguage
+
 
 class RecommendationPriority(StrEnum):
     HIGH = "high"
@@ -52,6 +54,7 @@ class ResumeAnalyzeRequest(BaseModel):
 
     resume_id: uuid.UUID
     target_role: str | None = Field(default=None, max_length=120)
+    language: OutputLanguage = OutputLanguage.VI
 
 
 class ResumeAnalysisResponse(BaseModel):

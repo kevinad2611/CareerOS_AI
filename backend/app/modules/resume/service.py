@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import AppException
+from app.core.i18n import OutputLanguage, build_language_constraint
 from app.core.storage import R2StorageClient
 from app.modules.ai_gateway.schemas import AIFeature, PromptSpec
 from app.modules.ai_gateway.service import AIGatewayService
@@ -176,6 +177,7 @@ class ResumeService:
         *,
         resume_id: uuid.UUID,
         target_role: str | None = None,
+        language: OutputLanguage = OutputLanguage.VI,
         ip_address: str | None = None,
         user_agent: str | None = None,
     ) -> ResumeAnalysisResponse:
@@ -207,6 +209,7 @@ class ResumeService:
             context={
                 "user_class": user.user_class,
                 "target_role": target_role or "Best-fit next role for this candidate",
+                "output_language": language.value,
                 "detected_sections": resume.parsed_sections,
                 "resume_text": resume.parsed_text[:12000],
             },
@@ -219,7 +222,10 @@ class ResumeService:
             constraints=[
                 "Never invent skills, metrics, employers, or certifications not in CONTEXT.",
                 "Provide at least 3 strengths, 3 weaknesses, and 3 concrete recommendations.",
-                "Respond in the primary language of the resume (Vietnamese or English).",
+                build_language_constraint(
+                    language,
+                    domain="resume analysis (summary, strengths, weaknesses, recommendations)",
+                ),
             ],
             output_schema=ATSAnalysisLLMOutput.model_json_schema(),
             validation=[

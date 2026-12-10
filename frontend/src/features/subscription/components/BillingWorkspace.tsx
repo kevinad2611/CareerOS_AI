@@ -8,27 +8,16 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { getBillingDict, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import {
-  useCheckoutMutation,
-  useSubscriptionStatusQuery,
-} from "../hooks/use-subscription";
+import { useCheckoutMutation, useSubscriptionStatusQuery } from "../hooks/use-subscription";
 import type { PaymentGateway } from "../schemas";
 
-const PAYMENT_METHODS: { id: PaymentGateway; name: string; desc: string }[] = [
-  {
-    id: "vnpay",
-    name: "VNPay",
-    desc: "QR Ngân hàng, thẻ ATM nội địa, Visa / Mastercard",
-  },
-  {
-    id: "momo",
-    name: "Ví MoMo",
-    desc: "Thanh toán tức thì bằng ứng dụng ví điện tử MoMo",
-  },
-];
-
 export function BillingWorkspace() {
+  const { locale, isVi } = useI18n();
+  const t = getBillingDict(locale);
+  const dateLocale = isVi ? "vi-VN" : "en-US";
+
   const searchParams = useSearchParams();
   const initialGateway: PaymentGateway =
     searchParams.get("gateway") === "momo" ? "momo" : "vnpay";
@@ -36,6 +25,23 @@ export function BillingWorkspace() {
   const statusQuery = useSubscriptionStatusQuery();
   const checkoutMutation = useCheckoutMutation();
   const [gateway, setGateway] = useState<PaymentGateway>(initialGateway);
+
+  const paymentMethods: { id: PaymentGateway; name: string; desc: string }[] = [
+    {
+      id: "vnpay",
+      name: "VNPay",
+      desc: isVi
+        ? "QR Ngân hàng, thẻ ATM nội địa, Visa / Mastercard"
+        : "Bank QR, domestic ATM cards, Visa / Mastercard",
+    },
+    {
+      id: "momo",
+      name: isVi ? "Ví MoMo" : "MoMo Wallet",
+      desc: isVi
+        ? "Thanh toán tức thì bằng ứng dụng ví điện tử MoMo"
+        : "Instant checkout with the MoMo e-wallet app",
+    },
+  ];
 
   if (statusQuery.isLoading) {
     return (
@@ -54,9 +60,7 @@ export function BillingWorkspace() {
 
   function handleCheckout() {
     const returnUrl =
-      typeof window !== "undefined"
-        ? `${window.location.origin}/billing/result`
-        : undefined;
+      typeof window !== "undefined" ? `${window.location.origin}/billing/result` : undefined;
     checkoutMutation.mutate({ gateway, return_url: returnUrl });
   }
 
@@ -75,14 +79,18 @@ export function BillingWorkspace() {
             </div>
             <p className="text-sm text-text-secondary">
               {isPremium && sub?.expires_at
-                ? `Hạn sử dụng đến ${new Date(sub.expires_at).toLocaleDateString("vi-VN")} · Không giới hạn lượt AI.`
-                : `Đã sử dụng ${used}/${limit} lượt AI trong tháng ${sub?.billing_cycle_month ?? ""}.`}
+                ? `${t.expiresAt}: ${new Date(sub.expires_at).toLocaleDateString(dateLocale)} · ${t.unlimited}`
+                : `${t.quotaUsedLabel(used, limit)} (${sub?.billing_cycle_month ?? ""})`}
             </p>
           </div>
           <div className="w-full max-w-xs space-y-1.5">
             <div className="flex justify-between font-mono text-xs">
               <span>AI Quota</span>
-              <span>{isPremium ? "Unlimited" : `${sub?.ai_quota_remaining ?? 0}/${limit} còn lại`}</span>
+              <span>
+                {isPremium
+                  ? t.unlimited
+                  : `${sub?.ai_quota_remaining ?? 0}/${limit} ${isVi ? "còn lại" : "left"}`}
+              </span>
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-surface-muted">
               <div
@@ -100,52 +108,48 @@ export function BillingWorkspace() {
       <div className="grid gap-6 lg:grid-cols-12">
         <Card className="lg:col-span-5">
           <CardHeader>
-            <CardTitle className="text-base">Free Plan</CardTitle>
-            <p className="font-mono text-2xl font-bold">0 VNĐ / tháng</p>
+            <CardTitle className="text-base">{t.freePlanTitle}</CardTitle>
+            <p className="font-mono text-2xl font-bold">0 {t.perMonth}</p>
           </CardHeader>
           <CardContent className="space-y-2 text-sm text-text-secondary">
-            <p className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-success" />5 lượt phân tích AI / tháng
-            </p>
-            <p className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-success" />
-              User Profile Builder 5 mục
-            </p>
-            <p className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-success" />1 Portfolio công khai
-            </p>
+            {t.freePerks.map((perk) => (
+              <p key={perk} className="flex items-start gap-2">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />
+                <span>{perk}</span>
+              </p>
+            ))}
           </CardContent>
         </Card>
 
         <Card className="border-primary lg:col-span-7">
           <CardHeader>
             <div className="flex items-center justify-between">
-              <CardTitle className="text-base">Premium Plan</CardTitle>
+              <CardTitle className="text-base">{t.premiumPlanTitle}</CardTitle>
               <Badge variant="ai" className="gap-1">
                 <Sparkles className="h-3 w-3" />
-                Khuyến nghị
+                {t.recommendedBadge}
               </Badge>
             </div>
-            <p className="font-mono text-3xl font-bold text-primary">99.000 VNĐ / tháng</p>
+            <p className="font-mono text-3xl font-bold text-primary">
+              {isVi ? "99.000" : "99,000"} {t.perMonth}
+            </p>
           </CardHeader>
           <CardContent className="space-y-5">
             <div className="grid gap-2 text-sm text-foreground sm:grid-cols-2">
-              <p className="flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-success" />
-                AI Resume, Roadmap &amp; Skill Gap không giới hạn
-              </p>
-              <p className="flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-success" />
-                4 mẫu Portfolio + Xuất PDF A4 + QR Code
-              </p>
+              {t.premiumPerks.map((perk) => (
+                <p key={perk} className="flex items-start gap-2">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />
+                  <span>{perk}</span>
+                </p>
+              ))}
             </div>
 
             <div className="space-y-2.5">
               <p className="text-xs font-semibold uppercase tracking-wide text-text-secondary">
-                Chọn cổng thanh toán
+                {t.gatewayLabel}
               </p>
               <div className="grid gap-3 sm:grid-cols-2">
-                {PAYMENT_METHODS.map((method) => (
+                {paymentMethods.map((method) => (
                   <button
                     key={method.id}
                     type="button"
@@ -174,12 +178,14 @@ export function BillingWorkspace() {
               {checkoutMutation.isPending ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Đang tạo phiên thanh toán...
+                  {t.toasts.redirecting}
                 </>
               ) : isPremium ? (
-                "Bạn đang sử dụng gói Premium"
+                t.alreadyPremium
+              ) : gateway === "vnpay" ? (
+                t.payVnpay
               ) : (
-                `Thanh toán 99.000 VNĐ qua ${gateway === "vnpay" ? "VNPay" : "MoMo"}`
+                t.payMomo
               )}
             </Button>
           </CardContent>
@@ -188,15 +194,15 @@ export function BillingWorkspace() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Lịch sử giao dịch</CardTitle>
+          <CardTitle className="text-base">{t.historyTitle}</CardTitle>
         </CardHeader>
         <CardContent>
           {!sub || sub.recent_payments.length === 0 ? (
             <EmptyState
               icon={CreditCard}
-              title="Chưa có giao dịch thanh toán nào"
-              description="Lịch sử thanh toán gói Premium qua VNPay và MoMo sẽ hiển thị tại đây."
-              ctaLabel="Quay lại Dashboard"
+              title={t.noPayments}
+              description={t.pageSubtitle}
+              ctaLabel={t.result.backDashboard}
               ctaHref="/dashboard"
             />
           ) : (
@@ -207,16 +213,14 @@ export function BillingWorkspace() {
                   className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-4 text-sm"
                 >
                   <div>
-                    <p className="font-semibold uppercase text-foreground">
-                      {payment.gateway}
-                    </p>
+                    <p className="font-semibold uppercase text-foreground">{payment.gateway}</p>
                     <p className="font-mono text-xs text-text-secondary">
-                      {new Date(payment.created_at).toLocaleString("vi-VN")}
+                      {new Date(payment.created_at).toLocaleString(dateLocale)}
                     </p>
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="font-mono font-semibold text-foreground">
-                      {payment.amount.toLocaleString("vi-VN")} {payment.currency}
+                      {payment.amount.toLocaleString(dateLocale)} {payment.currency}
                     </span>
                     <Badge
                       variant={
@@ -227,7 +231,11 @@ export function BillingWorkspace() {
                             : "warning"
                       }
                     >
-                      {payment.status}
+                      {payment.status === "succeeded"
+                        ? t.statusLabels.succeeded
+                        : payment.status === "failed"
+                          ? t.statusLabels.failed
+                          : t.statusLabels.pending}
                     </Badge>
                   </div>
                 </div>

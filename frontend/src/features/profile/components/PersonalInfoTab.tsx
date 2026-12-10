@@ -3,6 +3,7 @@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { USER_CLASS_OPTIONS } from "@/features/auth/schemas";
+import { getProfileDict, useI18n } from "@/lib/i18n";
 import type { UserClass } from "@/types/api";
 import type { ProfileFormData } from "../schemas";
 
@@ -12,20 +13,23 @@ interface PersonalInfoTabProps {
 }
 
 export function PersonalInfoTab({ data, onChange }: PersonalInfoTabProps) {
+  const { locale } = useI18n();
+  const t = getProfileDict(locale).personal;
+
   return (
     <div className="grid gap-5 md:grid-cols-2">
       <div className="space-y-1.5">
-        <Label htmlFor="prof-fullname">Họ và tên *</Label>
+        <Label htmlFor="prof-fullname">{t.fullName} *</Label>
         <Input
           id="prof-fullname"
           value={data.full_name}
           onChange={(e) => onChange({ full_name: e.target.value })}
-          placeholder="Nguyễn Văn A"
+          placeholder="Nguyễn Văn A / Alex Nguyen"
         />
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="prof-class">Nhóm nghề nghiệp *</Label>
+        <Label htmlFor="prof-class">{t.userClass} *</Label>
         <select
           id="prof-class"
           value={data.user_class}
@@ -41,47 +45,47 @@ export function PersonalInfoTab({ data, onChange }: PersonalInfoTabProps) {
       </div>
 
       <div className="space-y-1.5 md:col-span-2">
-        <Label htmlFor="prof-title">Chức danh chuyên môn (Headline)</Label>
+        <Label htmlFor="prof-title">{t.title}</Label>
         <Input
           id="prof-title"
           value={data.title ?? ""}
           onChange={(e) => onChange({ title: e.target.value || null })}
-          placeholder="VD: Systems & Cloud Security Engineer"
+          placeholder={t.titlePlaceholder}
         />
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="prof-current-role">Vị trí hiện tại (Current Role)</Label>
+        <Label htmlFor="prof-current-role">{t.currentRole}</Label>
         <Input
           id="prof-current-role"
           value={data.current_role ?? ""}
           onChange={(e) => onChange({ current_role: e.target.value || null })}
-          placeholder="VD: IT Support Specialist"
+          placeholder={t.currentRolePlaceholder}
         />
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="prof-target-role">Vị trí mục tiêu (Target Role)</Label>
+        <Label htmlFor="prof-target-role">{t.targetRole}</Label>
         <Input
           id="prof-target-role"
           value={data.target_role ?? ""}
           onChange={(e) => onChange({ target_role: e.target.value || null })}
-          placeholder="VD: Cloud Security Engineer"
+          placeholder={t.targetRolePlaceholder}
         />
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="prof-location">Địa điểm làm việc</Label>
+        <Label htmlFor="prof-location">{t.location}</Label>
         <Input
           id="prof-location"
           value={data.location ?? ""}
           onChange={(e) => onChange({ location: e.target.value || null })}
-          placeholder="TP. Hồ Chí Minh, Việt Nam"
+          placeholder={t.locationPlaceholder}
         />
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="prof-linkedin">LinkedIn URL</Label>
+        <Label htmlFor="prof-linkedin">{t.linkedin}</Label>
         <Input
           id="prof-linkedin"
           value={data.linkedin_url ?? ""}
@@ -91,7 +95,7 @@ export function PersonalInfoTab({ data, onChange }: PersonalInfoTabProps) {
       </div>
 
       <div className="space-y-1.5 md:col-span-2">
-        <Label htmlFor="prof-github">GitHub / Portfolio URL</Label>
+        <Label htmlFor="prof-github">{t.github}</Label>
         <Input
           id="prof-github"
           value={data.github_url ?? ""}
@@ -101,13 +105,13 @@ export function PersonalInfoTab({ data, onChange }: PersonalInfoTabProps) {
       </div>
 
       <div className="space-y-1.5 md:col-span-2">
-        <Label htmlFor="prof-bio">Tóm tắt bản thân (Bio)</Label>
+        <Label htmlFor="prof-bio">{t.bio}</Label>
         <textarea
           id="prof-bio"
           rows={4}
           value={data.bio ?? ""}
           onChange={(e) => onChange({ bio: e.target.value || null })}
-          placeholder="Tóm tắt kinh nghiệm cốt lõi, thế mạnh kỹ thuật và mục tiêu sự nghiệp..."
+          placeholder={t.bioPlaceholder}
           className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         />
       </div>

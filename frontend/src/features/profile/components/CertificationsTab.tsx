@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { getProfileDict, useI18n } from "@/lib/i18n";
 import type { CertificationItem } from "../schemas";
 
 interface CertificationsTabProps {
@@ -13,6 +14,9 @@ interface CertificationsTabProps {
 }
 
 export function CertificationsTab({ items, onChange }: CertificationsTabProps) {
+  const { locale, isVi } = useI18n();
+  const t = getProfileDict(locale).certifications;
+
   function handleAdd() {
     onChange([
       ...items,
@@ -27,9 +31,7 @@ export function CertificationsTab({ items, onChange }: CertificationsTabProps) {
   }
 
   function handleUpdate(index: number, patch: Partial<CertificationItem>) {
-    onChange(
-      items.map((item, idx) => (idx === index ? { ...item, ...patch } : item)),
-    );
+    onChange(items.map((item, idx) => (idx === index ? { ...item, ...patch } : item)));
   }
 
   function handleRemove(index: number) {
@@ -38,26 +40,26 @@ export function CertificationsTab({ items, onChange }: CertificationsTabProps) {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <p className="text-sm text-text-secondary">
-          Liệt kê chứng chỉ nghề nghiệp (AWS, CompTIA, Cisco, Microsoft, PMP, IEC 62443...).
+          {isVi
+            ? "Liệt kê chứng chỉ nghề nghiệp (AWS, CompTIA, Cisco, Microsoft, PMP, IEC 62443...)."
+            : "List your professional certifications (AWS, CompTIA, Cisco, Microsoft, PMP, IEC 62443...)."}
         </p>
         <Button type="button" size="sm" onClick={handleAdd}>
           <Plus className="mr-1.5 h-4 w-4" />
-          Thêm chứng chỉ
+          {t.addBtn}
         </Button>
       </div>
 
       {items.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border p-10 text-center">
           <Award className="h-10 w-10 text-text-muted" />
-          <h3 className="mt-3 text-base font-semibold">Chưa có chứng chỉ chuyên môn</h3>
-          <p className="mt-1 text-sm text-text-secondary">
-            Thêm các chứng chỉ đã đạt để tăng uy tín hồ sơ và tránh AI gợi ý trùng lặp.
-          </p>
+          <h3 className="mt-3 text-base font-semibold">{t.title}</h3>
+          <p className="mt-1 text-sm text-text-secondary">{t.empty}</p>
           <Button type="button" className="mt-4" onClick={handleAdd}>
             <Plus className="mr-1.5 h-4 w-4" />
-            Thêm chứng chỉ đầu tiên
+            {t.addBtn}
           </Button>
         </div>
       ) : (
@@ -66,7 +68,7 @@ export function CertificationsTab({ items, onChange }: CertificationsTabProps) {
             <CardContent className="space-y-4 p-5">
               <div className="flex items-center justify-between">
                 <span className="font-mono text-xs font-semibold text-text-muted">
-                  CHỨNG CHỈ #{index + 1}
+                  #{index + 1} · {t.title.toUpperCase()}
                 </span>
                 <Button
                   type="button"
@@ -74,6 +76,7 @@ export function CertificationsTab({ items, onChange }: CertificationsTabProps) {
                   size="sm"
                   onClick={() => handleRemove(index)}
                   className="text-error hover:bg-error/10"
+                  aria-label={t.remove}
                 >
                   <Trash2 className="h-4 w-4" />
                 </Button>
@@ -81,43 +84,39 @@ export function CertificationsTab({ items, onChange }: CertificationsTabProps) {
 
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-1.5">
-                  <Label>Tên chứng chỉ *</Label>
+                  <Label>{t.name} *</Label>
                   <Input
                     value={cert.name}
                     onChange={(e) => handleUpdate(index, { name: e.target.value })}
-                    placeholder="VD: AWS Solutions Architect Associate"
+                    placeholder="e.g. AWS Solutions Architect Associate"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Đơn vị cấp *</Label>
+                  <Label>{t.issuer} *</Label>
                   <Input
                     value={cert.issuer}
                     onChange={(e) => handleUpdate(index, { issuer: e.target.value })}
-                    placeholder="VD: Amazon Web Services"
+                    placeholder="e.g. Amazon Web Services"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Ngày cấp</Label>
+                  <Label>{t.issueDate}</Label>
                   <Input
                     type="date"
                     value={cert.issue_date ?? ""}
-                    onChange={(e) =>
-                      handleUpdate(index, { issue_date: e.target.value || null })
-                    }
+                    onChange={(e) => handleUpdate(index, { issue_date: e.target.value || null })}
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Ngày hết hạn</Label>
+                  <Label>{t.expiryDate}</Label>
                   <Input
                     type="date"
                     value={cert.expiry_date ?? ""}
-                    onChange={(e) =>
-                      handleUpdate(index, { expiry_date: e.target.value || null })
-                    }
+                    onChange={(e) => handleUpdate(index, { expiry_date: e.target.value || null })}
                   />
                 </div>
                 <div className="space-y-1.5 md:col-span-2">
-                  <Label>Link xác thực (Credential URL)</Label>
+                  <Label>{t.credentialUrl}</Label>
                   <Input
                     value={cert.credential_url ?? ""}
                     onChange={(e) =>

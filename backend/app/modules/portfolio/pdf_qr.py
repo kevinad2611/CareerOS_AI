@@ -5,8 +5,34 @@ from pathlib import Path
 import qrcode
 from fpdf import FPDF
 
+from app.core.i18n import OutputLanguage
 from app.modules.portfolio.schemas import PortfolioContentLLMOutput
 from app.modules.profile.schemas import CertificationItem, ExperienceItem
+
+_PDF_LABELS: dict[OutputLanguage, dict[str, str]] = {
+    OutputLanguage.VI: {
+        "portfolio": "Portfolio",
+        "template": "Mẫu",
+        "about": "Giới thiệu",
+        "core_skills": "Kỹ năng cốt lõi",
+        "projects": "Dự án & Thành tựu nổi bật",
+        "impact": "Tác động",
+        "experience": "Kinh nghiệm làm việc",
+        "present": "Hiện tại",
+        "certifications": "Chứng chỉ chuyên môn",
+    },
+    OutputLanguage.EN: {
+        "portfolio": "Portfolio",
+        "template": "Template",
+        "about": "About",
+        "core_skills": "Core Skills",
+        "projects": "Featured Projects & Achievements",
+        "impact": "Impact",
+        "experience": "Work Experience",
+        "present": "Present",
+        "certifications": "Certifications",
+    },
+}
 
 _UNICODE_FONT_CANDIDATES = (
     Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
@@ -52,8 +78,10 @@ def generate_portfolio_pdf(
     portfolio_url: str,
     experiences: list[ExperienceItem],
     certifications: list[CertificationItem],
+    language: OutputLanguage = OutputLanguage.VI,
 ) -> bytes:
-    """Render an A4 PDF Portfolio document with Unicode support when TTF fonts are available."""
+    """Render an A4 PDF Portfolio document with Unicode support and VI/EN section headers."""
+    labels = _PDF_LABELS[language]
     pdf = FPDF(orientation="P", unit="mm", format="A4")
     pdf.set_auto_page_break(auto=True, margin=15)
     pdf.add_page()
@@ -81,7 +109,7 @@ def generate_portfolio_pdf(
     pdf.multi_cell(
         pdf.epw,
         6,
-        clean(f"Portfolio: {portfolio_url} | Template: {template}"),
+        clean(f"{labels['portfolio']}: {portfolio_url} | {labels['template']}: {template}"),
         new_x="LMARGIN",
         new_y="NEXT",
     )
@@ -89,25 +117,28 @@ def generate_portfolio_pdf(
 
     pdf.set_text_color(15, 23, 42)
     pdf.set_font(font_family, size=12)
-    pdf.cell(pdf.epw, 8, clean("About"), new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(pdf.epw, 8, clean(labels["about"]), new_x="LMARGIN", new_y="NEXT")
     pdf.set_font(font_family, size=10)
     pdf.multi_cell(pdf.epw, 6, clean(content.about), new_x="LMARGIN", new_y="NEXT")
     pdf.ln(3)
 
     pdf.set_font(font_family, size=12)
-    pdf.cell(pdf.epw, 8, clean("Core Skills"), new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(pdf.epw, 8, clean(labels["core_skills"]), new_x="LMARGIN", new_y="NEXT")
     pdf.set_font(font_family, size=10)
     pdf.multi_cell(pdf.epw, 6, clean(", ".join(content.core_skills)), new_x="LMARGIN", new_y="NEXT")
     pdf.ln(3)
 
     pdf.set_font(font_family, size=12)
-    pdf.cell(pdf.epw, 8, clean("Featured Projects & Achievements"), new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(pdf.epw, 8, clean(labels["projects"]), new_x="LMARGIN", new_y="NEXT")
     pdf.set_font(font_family, size=10)
     for proj in content.projects:
         pdf.multi_cell(
             pdf.epw,
             6,
-            clean(f"- {proj.name} ({proj.role}): {proj.summary} Impact: {proj.impact}"),
+            clean(
+                f"- {proj.name} ({proj.role}): {proj.summary} "
+                f"{labels['impact']}: {proj.impact}"
+            ),
             new_x="LMARGIN",
             new_y="NEXT",
         )
@@ -115,10 +146,11 @@ def generate_portfolio_pdf(
 
     if experiences:
         pdf.set_font(font_family, size=12)
-        pdf.cell(pdf.epw, 8, clean("Work Experience"), new_x="LMARGIN", new_y="NEXT")
+        pdf.cell(pdf.epw, 8, clean(labels["experience"]), new_x="LMARGIN", new_y="NEXT")
         pdf.set_font(font_family, size=10)
         for exp in experiences[:6]:
-            period = f"{exp.start_date} - {'Present' if exp.is_current else (exp.end_date or '')}"
+            end_lbl = labels["present"] if exp.is_current else (exp.end_date or "")
+            period = f"{exp.start_date} - {end_lbl}"
             pdf.multi_cell(
                 pdf.epw,
                 6,
@@ -130,7 +162,7 @@ def generate_portfolio_pdf(
 
     if certifications:
         pdf.set_font(font_family, size=12)
-        pdf.cell(pdf.epw, 8, clean("Certifications"), new_x="LMARGIN", new_y="NEXT")
+        pdf.cell(pdf.epw, 8, clean(labels["certifications"]), new_x="LMARGIN", new_y="NEXT")
         pdf.set_font(font_family, size=10)
         for cert in certifications[:6]:
             pdf.multi_cell(

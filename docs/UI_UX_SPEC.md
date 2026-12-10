@@ -1,7 +1,7 @@
 # CareerOS AI — UI/UX & Design System Specification
 
-- **Phiên bản:** MVP 1.0 (Căn cứ [01_SRS_CareerOS_AI_v1.0.md](./01_SRS_CareerOS_AI_v1.0.md))
-- **Frontend Stack:** Next.js 15 (App Router) + TypeScript (Strict) + Tailwind CSS + Shadcn/UI + Lucide Icons
+- **Phiên bản:** MVP 1.0 — Rev 1.1 (Cập nhật song ngữ VI/EN & đồng bộ Dashboard thực tế; căn cứ [01_SRS_CareerOS_AI_v1.0.md](./01_SRS_CareerOS_AI_v1.0.md))
+- **Frontend Stack:** Next.js 15 (App Router) + TypeScript (Strict) + Tailwind CSS + Shadcn/UI + Lucide Icons + Custom Typed i18n (`VI | EN`)
 - **Triết lý thiết kế:** Precision Career Tech SaaS — Tối giản, độ tương phản rõ ràng, phân cấp thông tin sắc nét, tối ưu hiển thị dữ liệu phức tạp (ATS Score, 12-Month Roadmap, Skill Gap Matrix) cho nhóm kỹ sư và chuyên gia IT.
 
 ---
@@ -11,7 +11,7 @@
 1. **Đáng tin cậy & Kỹ thuật (Technical Clarity):** Giao diện sạch theo chuẩn B2B/Prosumer SaaS hiện đại (tinh gọn như Linear/Vercel), hạn chế màu sặc sỡ gây nhiễu; dùng màu có chủ đích để phân biệt điểm mạnh, lỗ hổng kỹ năng và trạng thái AI.
 2. **Minh bạch tiến trình AI (Perceived Speed):** Mọi tác vụ AI (dưới 10 giây) phải có phản hồi tức thì bằng Skeleton kết hợp thanh trạng thái từng bước để người dùng thấy hệ thống đang xử lý thực sự.
 3. **Dữ liệu liền mạch (Zero Re-entry):** Kết quả từ CV Analyzer chảy sang User Profile, Career Coach và Portfolio Generator giúp người dùng không phải nhập liệu lặp lại.
-4. **Mobile-first & Accessible:** Đạt chuẩn tương phản **WCAG 2.1 AA**, vùng chạm tối thiểu `44×44px` trên mobile, hỗ trợ đầy đủ bộ dấu tiếng Việt.
+4. **Mobile-first, Accessible & Bilingual (`VI | EN`):** Đạt chuẩn tương phản **WCAG 2.1 AA**, vùng chạm tối thiểu `44×44px` trên mobile, hỗ trợ đầy đủ bộ dấu tiếng Việt (`Plus Jakarta Sans` + `JetBrains Mono`) và chuyển đổi mượt mà **Tiếng Việt ↔ English** đồng bộ SSR/CSR không lỗi hydration.
 
 ---
 
@@ -63,12 +63,16 @@ Hỗ trợ mặc định **Light Mode** sạch sẽ cho công việc và tùy ch
   - **App Shell (Authenticated):** Fixed Left Sidebar `260px` trên desktop (`lg:w-[260px]`), Collapsible Sheet Drawer trên `< 1024px`, Topbar cao `64px` (`h-16`), Main Content `max-w-7xl mx-auto p-4 md:p-6 lg:p-8`.
 - **Breakpoints:** `sm: 640px`, `md: 768px`, `lg: 1024px`, `xl: 1280px`, `2xl: 1536px`.
 
+### 2.4 Quy chuẩn Song ngữ (`VI | EN` Localization System)
+- **Global `LanguageSwitcher` (`VI | EN`):** Hiển thị dạng segmented toggle tại `LandingNavbar`, `AuthSplitShell`, `DashboardShell` (Topbar desktop & Mobile Drawer) và `PublicPortfolioView` (`/p/[slug]`). Lưu trạng thái đồng thời vào cookie `careeros_locale` (đọc SSR tại `app/layout.tsx`) và `localStorage`.
+- **Per-Feature `OutputLanguageSelector`:** Bộ chọn radio 2 cột (`🇻🇳 Tiếng Việt (VI)` | `🇬🇧 English (EN)`) mặc định theo ngôn ngữ giao diện nhưng cho phép người dùng chọn độc lập cho từng lần **Phân tích CV** (`/resume`), **Tạo Career Roadmap & Skill Gap** (`/career`), và **Xuất bản Portfolio Website + PDF A4** (`/portfolio`).
+
 ---
 
 ## 3. Đặc tả Layout chi tiết từng màn hình
 
 ### 3.1 Landing Page (`/`)
-- **Navbar Sticky:** Logo CareerOS AI, anchor links (Tính năng, Đối tượng, Bảng giá), nút `Đăng nhập` (Ghost) & `Dùng thử miễn phí` (Primary).
+- **Navbar Sticky:** Logo CareerOS AI, anchor links (`Tính năng` / `Features`, `Đối tượng` / `Who It's For`, `Bảng giá` / `Pricing`), bộ chuyển ngôn ngữ `LanguageSwitcher` (`VI | EN`), nút `Đăng nhập` / `Sign In` (Ghost) & `Dùng thử miễn phí` / `Start Free` (Primary).
 - **Hero Section (2 cột desktop):**
   - Trái: Badge `"AI Career Platform cho nhân sự IT & Engineering"`, H1 giá trị cốt lõi, mô tả ngắn, 2 CTA (`Phân tích CV miễn phí` + `Xem mẫu Portfolio`), social proof (5 lượt AI miễn phí, không cần thẻ).
   - Phải: Interactive Preview Card mô phỏng ATS Score `86/100` + Mini 12-Month Roadmap.
@@ -78,7 +82,7 @@ Hỗ trợ mặc định **Light Mode** sạch sẽ cho công việc và tùy ch
 - **Footer:** Thông tin sản phẩm, Điều khoản, Bảo mật, liên hệ hỗ trợ.
 
 ### 3.2 Auth Screens (`/login`, `/register`, `/verify-email`, `/forgot-password`)
-- **Layout:** Split Screen trên desktop (Trái 45%: Brand showcase + testimonial kỹ sư + 3 điểm mạnh; Phải 55%: Form card tối đa `420px`). Trên mobile chỉ hiển thị Form card + Logo.
+- **Layout:** Split Screen trên desktop (Trái 45%: Brand showcase + 3 điểm mạnh + link về trang chủ; Phải 55%: Thanh `LanguageSwitcher` `VI | EN` + Form card tối đa `420px`). Trên mobile hiển thị Logo + `LanguageSwitcher` + Form card.
 - **Components Shadcn/UI:** `Card`, `Form`, `Input`, `Button`, `Alert`, `Label`.
 - **Chi tiết từng trang:**
   - **Login:** Email, Password (có nút toggle ẩn/hiện icon `Eye`/`EyeOff`), link `Quên mật khẩu?`, nút `Đăng nhập`, link chuyển sang Đăng ký.
@@ -87,14 +91,15 @@ Hỗ trợ mặc định **Light Mode** sạch sẽ cho công việc và tùy ch
   - **Forgot / Reset Password:** Bước 1 nhập email nhận link; Bước 2 (từ token email) nhập mật khẩu mới + xác nhận mật khẩu.
 
 ### 3.3 Career Dashboard (`/dashboard`)
-- **Header:** Lời chào cá nhân hóa (`Xin chào, {full_name}`), nút hành động nhanh `Phân tích CV mới` (`Upload` icon).
-- **KPI Overview Grid (4 cột desktop, 2 cột tablet, 1 cột mobile):**
-  1. **Latest ATS Score:** Điểm số font mono (`82/100`) + màu trạng thái + link xem chi tiết.
-  2. **AI Quota Remaining:** Thanh `Progress` hiển thị `3/5 lượt còn lại` (Free) hoặc Badge tím `Premium Unlimited`.
-  3. **Career Roadmap Progress:** `Current Role -> Target Role` + số hành động đã hoàn thành (`4/12 actions`).
-  4. **Portfolio Status:** Trạng thái `Đã xuất bản` / `Chưa tạo` + nút copy nhanh Public URL.
-- **Quick Start Checklist (cho user mới):** 4 bước tiến trình có tick xanh khi hoàn tất từng chặng (Upload CV -> Cập nhật Profile -> Tạo Roadmap -> Xuất bản Portfolio).
-- **Recent Activity & History (2 cột):** Lịch sử các bản phân tích CV gần đây và các hành động tháng hiện tại trong Career Roadmap.
+- **Header:** Lời chào cá nhân hóa (`Xin chào, {full_name}` / `Welcome back, {full_name}`), nút hành động nhanh `Phân tích CV mới` / `Analyze New CV` (`Upload` icon). Kết nối đồng thời 5 query dữ liệu thực (`profile`, `subscription`, `resumes`, `career`, `portfolios`).
+- **KPI Overview Grid (`DashboardKpiGrid` — 4 cột desktop, 2 cột tablet, 1 cột mobile):**
+  1. **Latest ATS Score:** Điểm số font mono thực tế từ bản phân tích CV gần nhất (`82/100`, đổi màu xanh `≥75`, vàng `≥50`, đỏ `<50`), tên file CV + link xem chi tiết `/resume`.
+  2. **AI Quota tháng này:** Hiển thị số lượt **đã dùng** đồng nhất với `QuotaBanner` (`Đã dùng X/5` kèm chú thích `Còn lại Y lượt`; thanh màu đỏ `100%` khi hết `5/5` lượt Free; hoặc `∞` + Badge tím `Premium` khi nâng cấp). Tự động invalidate và cập nhật ngay sau mỗi lượt AI thành công.
+  3. **Career Roadmap Progress:** Số hành động đã hoàn thành thực tế (`completed/total`), `Current Role → Target Role`, badge `Readiness %` (khi có Skill Gap) hoặc `Đã khởi tạo` + link mở `/career`.
+  4. **Portfolio Status:** Badge `Đã xuất bản` (xanh) / `Bản nháp` / `Chưa xuất bản`, link mở thẳng Public URL `/p/{slug}` và link quản lý `/portfolio`.
+- **Quick Start Checklist:** 4 bước tiến trình tự động đánh dấu tick xanh theo dữ liệu thực (Đã chấm điểm ATS -> Hồ sơ ≥ 60% -> Đã tạo Roadmap/Skill Gap -> Đã xuất bản Portfolio).
+- **Recent Activity & History (`DashboardActivityPanels` — 2 cột):** Hiển thị tối đa 4 CV đã tải/chấm điểm gần nhất và 4 hành động sắp tới của Career Roadmap 12 tháng (chỉ hiện `EmptyState` khi thực sự chưa có dữ liệu).
+- **Bottom Portfolio CTA:** Khi đã xuất bản Portfolio, hiển thị trực tiếp đường dẫn `/p/{slug}` kèm nút `Xem Portfolio` & `Chỉnh sửa Portfolio`.
 
 ### 3.4 User Profile Builder (`/profile`)
 - **Top Summary Bar:** Thanh % hoàn thiện hồ sơ (`Profile Completeness: 75%`), nút `Lưu thay đổi` (Sticky trên mobile).
@@ -106,9 +111,10 @@ Hỗ trợ mặc định **Light Mode** sạch sẽ cho công việc và tùy ch
   5. **Chứng chỉ:** Tên chứng chỉ, đơn vị cấp, ngày cấp/hết hạn, link xác thực.
 
 ### 3.5 AI Resume Analyzer (`/resume`)
-- **Trạng thái 1 — Upload & History Bar:**
-  - **Dropzone Card:** Vùng kéo thả viền nét đứt (`border-dashed`), icon `FileUp`, chấp nhận `.pdf` / `.docx` tối đa `10 MB`. Hiển thị thanh progress khi upload lên Cloudflare R2.
-  - **Danh sách CV đã tải lên:** Bảng gọn các file trước đó kèm ngày tải, ATS Score và nút `Xem lại` / `Phân tích lại`.
+- **Trạng thái 1 — Upload, Output Language & History Bar:**
+  - **Dropzone Card:** Vùng kéo thả viền nét đứt (`border-dashed`), icon `FileUp`, chấp nhận `.pdf` / `.docx` tối đa `10 MB`. Hiển thị trạng thái upload & trích xuất; xử lý lỗi tường minh qua Toast (không phát sinh unhandled rejection overlay).
+  - **Thanh cấu hình phân tích:** Ô nhập `Vị trí mục tiêu (tùy chọn)` + **`OutputLanguageSelector` (`🇻🇳 Tiếng Việt (VI)` | `🇬🇧 English (EN)`)** + nút `Phân tích CV bằng AI`.
+  - **Danh sách CV đã tải lên:** Danh sách các file đã tải kèm dung lượng, ngày tải, badge `ATS Score` và nút `Xem lại` / `Phân tích`.
 - **Trạng thái 2 — Analysis Result View (Split / Bento Grid):**
   - **Top Hero Card:**
     - Trái: Biểu đồ vòng tròn **ATS Score (0–100)** (đỏ `<60`, cam `60-79`, xanh `>=80`) + 4 thanh điểm thành phần (Keywords, Formatting, Impact, Completeness).
@@ -120,7 +126,7 @@ Hỗ trợ mặc định **Light Mode** sạch sẽ cho công việc và tùy ch
   - **Actionable Recommendations Card:** Danh sách gợi ý cải thiện theo độ ưu tiên (`High`, `Medium`, `Low`), kèm ví dụ `Trước -> Sau` giúp sửa CV trực tiếp.
 
 ### 3.6 AI Career Coach (`/career`)
-- **Configuration Bar:** Form ngang gồm `Current Role` (auto-fill từ Profile), mũi tên `->`, `Target Role` (Input/Suggestions theo 5 nhóm ngành), và nút `Tạo lộ trình & Phân tích Skill Gap` (`Sparkles` icon).
+- **Configuration Bar:** Form gồm `Current Role` (auto-fill từ Profile), mũi tên `->`, `Target Role`, bộ chọn **`OutputLanguageSelector` (`VI` | `EN`)**, 5 Role Presets gợi ý nhanh và nút `Tạo 12-Month Roadmap & Skill Gap` (`Sparkles` icon).
 - **Sub-tabs kết quả:**
   1. **12-Month Career Roadmap:**
      - Chia rõ 4 Quý (**Q1: Tháng 1–3**, **Q2: Tháng 4–6**, **Q3: Tháng 7–9**, **Q4: Tháng 10–12**) dạng Accordion hoặc Timeline dọc.
@@ -138,15 +144,14 @@ Hỗ trợ mặc định **Light Mode** sạch sẽ cho công việc và tùy ch
     2. `Data Analyst` (Tập trung số liệu, KPI, dashboard & tech stack dữ liệu)
     3. `Engineer` (Tập trung kiến trúc, dự án kỹ thuật, GitHub & giải pháp)
     4. `Manager` (Tập trung năng lực lãnh đạo, quy mô team, thành tựu kinh doanh)
+  - **Ngôn ngữ xuất bản (`OutputLanguageSelector`):** Chọn `🇻🇳 Tiếng Việt (VI)` hoặc `🇬🇧 English (EN)` áp dụng đồng bộ cho nội dung Website Portfolio và file PDF A4.
   - **Cấu hình Public URL:** Input tiền tố `careeros.ai/p/` + ô nhập `slug` (validate lowercase alphanumeric + hyphen).
-  - **Nút hành động chính:** `Tạo / Cập nhật Portfolio bằng AI`.
+  - **Nút hành động chính:** `Tạo Portfolio Website + PDF + QR` / `Cập nhật Portfolio bằng AI`.
 - **Right Live Preview & Export Panel (60% desktop):**
   - **Action Toolbar:**
-    - Ô Public URL + nút `Copy Link` + nút `Mở tab mới` (`ExternalLink`).
-    - Nút `Tải PDF Portfolio` (`FileDown`).
-    - Nút `Xem & Tải QR Code` (`QrCode` mở `Dialog` hiển thị mã QR lớn + nút tải PNG).
-  - **Live Preview Frame:** Khung preview responsive (chuyển đổi chế độ Desktop / Mobile) hiển thị đúng giao diện Public Portfolio.
-- **Public Portfolio Page (`/p/[slug]`):** Trang độc lập không có App Sidebar, tải nhanh SSR, hiển thị đầy đủ Hero, Bio, Skills, Experiences, Projects/Achievements, Certifications, nút tải PDF và liên kết liên hệ.
+    - Badge ngôn ngữ xuất bản (`VI` / `EN`), nút `Copy URL`, nút `Mở Public Page` (`ExternalLink`), nút `Tải PDF` (`FileDown`), nút `QR Code` (`QrCode` mở `Dialog` hiển thị mã QR lớn + nút tải PNG).
+  - **Live Preview Frame:** Khung preview responsive (chuyển đổi chế độ Desktop / Mobile) hiển thị đúng giao diện và tiêu đề mục theo ngôn ngữ của Portfolio.
+- **Public Portfolio Page (`/p/[slug]`):** Trang độc lập không có App Sidebar, tải nhanh SSR, hiển thị nút chuyển ngôn ngữ nhãn mục `VI | EN` (mặc định theo `content.language` hoặc query `?lang=vi|en`), đầy đủ Hero, Highlights, About, Core Skills, Projects, Experiences, Certifications, nút tải PDF và liên kết LinkedIn/GitHub.
 
 ### 3.8 Subscription & Billing (`/billing` & Upgrade Modal)
 - **Current Plan Banner:** Hiển thị gói hiện tại (`Free Plan` hoặc `Premium Plan`), thanh đo AI Quota sử dụng trong tháng (`4/5` hoặc `Không giới hạn`), ngày hết hạn gói (nếu là Premium).
@@ -168,7 +173,7 @@ Hỗ trợ mặc định **Light Mode** sạch sẽ cho công việc và tùy ch
 | **Loading Skeleton (CRUD < 2s)** | Dùng Shadcn `Skeleton` giữ nguyên khung layout Card/Table, cấm hiện màn hình trắng hoặc spinner đơn lẻ giữa trang. |
 | **AI Processing State (< 10s)** | Dùng **Multi-step Progress Stepper + Animated Skeleton** (ví dụ Resume Analysis: `Bước 1: Đọc cấu trúc CV` -> `Bước 2: Chấm điểm ATS & kỹ năng` -> `Bước 3: Hoàn thiện đề xuất`), hiển thị thông báo trung thực `"Thường mất 4–8 giây"`. |
 | **Empty State** | Mọi danh sách rỗng (chưa có CV, chưa có Roadmap, chưa có Portfolio, chưa có lịch sử giao dịch) phải hiển thị Card viền nét đứt gồm: Icon Lucide `40px`, tiêu đề rõ ràng, mô tả lợi ích 1 câu và **1 Primary CTA**. |
-| **Error Boundary** | Cài đặt `error.tsx` ở cấp root và cấp `(dashboard)` layout; hiển thị thông báo thân thiện bằng tiếng Việt, nút `Thử lại` (`reset()`) và mã tham chiếu lỗi (Sentry Event ID). |
+| **Error Boundary** | Cài đặt `error.tsx` ở cấp root và cấp `(dashboard)` layout; hiển thị thông báo thân thiện (hỗ trợ VI/EN), nút `Thử lại` (`reset()`) và mã tham chiếu lỗi (Sentry Event ID). |
 | **Toast Notification** | Dùng `Sonner` (tích hợp Shadcn) cố định góc dưới phải trên desktop / trên cùng trên mobile; thời gian hiển thị 4 giây (6 giây cho lỗi); dùng cho Save Profile, Upload xong, Copy Link, Lỗi API. |
 | **Quota Limit Warning** | **Cảnh báo sớm:** Khi user Free còn `1/5` lượt, hiện Banner màu `warning` ở đầu trang AI. **Chặn hạn mức:** Khi đã dùng `5/5` lượt hoặc API trả HTTP `402`, mở ngay **Upgrade Paywall Modal** giải thích rõ lý do và cho chọn VNPay/MoMo trong 1 cú bấm. |
 | **Mobile-first Responsive** | Dưới `1024px`: Sidebar thu gọn thành Hamburger Drawer (`Sheet`); các bảng dữ liệu (History, Billing, Skill Gap) tự chuyển thành danh sách Card dọc; thanh hành động chính ghim ở đáy màn hình khi cần. |

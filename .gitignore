@@ -33,6 +33,7 @@ pnpm-debug.log*
 
 # Docker / Infra / Local data
 infra/data/
+backend/.local_storage/
 *.sql.gz
 *.sql.enc
 *.dump

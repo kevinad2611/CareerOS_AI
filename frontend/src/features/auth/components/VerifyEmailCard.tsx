@@ -9,15 +9,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ApiClientError } from "@/lib/api-client";
+import { useI18n } from "@/lib/i18n";
 import { useVerifyEmailMutation } from "../hooks/use-auth";
 
 export function VerifyEmailCard() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const verifyMutation = useVerifyEmailMutation();
+  const { isVi } = useI18n();
 
-  const initialEmail = searchParams.get("email") ?? "";
-  const [email, setEmail] = useState(initialEmail);
+  const [email, setEmail] = useState(searchParams.get("email") ?? "");
   const [token, setToken] = useState(searchParams.get("token") ?? "");
   const [cooldown, setCooldown] = useState(0);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -36,7 +37,9 @@ export function VerifyEmailCard() {
     setErrorMessage(null);
     setStatusMessage(null);
     if (!email || !token) {
-      setErrorMessage("Vui lòng nhập đầy đủ email và mã xác thực.");
+      setErrorMessage(
+        isVi ? "Vui lòng nhập đầy đủ email và mã xác thực." : "Please enter both email and verification code.",
+      );
       return;
     }
     try {
@@ -45,7 +48,11 @@ export function VerifyEmailCard() {
       router.push("/login");
     } catch (error) {
       setErrorMessage(
-        error instanceof ApiClientError ? error.message : "Mã xác thực không hợp lệ.",
+        error instanceof ApiClientError
+          ? error.message
+          : isVi
+            ? "Mã xác thực không hợp lệ."
+            : "Invalid verification code.",
       );
     }
   }
@@ -54,7 +61,9 @@ export function VerifyEmailCard() {
     setErrorMessage(null);
     setStatusMessage(null);
     if (!email) {
-      setErrorMessage("Vui lòng nhập địa chỉ email để gửi lại.");
+      setErrorMessage(
+        isVi ? "Vui lòng nhập địa chỉ email để gửi lại." : "Please enter your email address first.",
+      );
       return;
     }
     try {
@@ -63,7 +72,11 @@ export function VerifyEmailCard() {
       setCooldown(60);
     } catch (error) {
       setErrorMessage(
-        error instanceof ApiClientError ? error.message : "Không thể gửi lại email xác thực.",
+        error instanceof ApiClientError
+          ? error.message
+          : isVi
+            ? "Không thể gửi lại email xác thực."
+            : "Unable to resend verification email.",
       );
     }
   }
@@ -79,24 +92,26 @@ export function VerifyEmailCard() {
 
       <form onSubmit={handleVerify} className="space-y-4">
         <div className="space-y-1.5">
-          <Label htmlFor="verify-email">Email đăng ký</Label>
+          <Label htmlFor="verify-email">{isVi ? "Email đăng ký" : "Registered Email"}</Label>
           <Input
             id="verify-email"
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="ban@congty.com"
+            placeholder="name@company.com"
             required
           />
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="verify-token">Mã xác thực từ email</Label>
+          <Label htmlFor="verify-token">
+            {isVi ? "Mã xác thực từ email" : "Verification Code / Token"}
+          </Label>
           <Input
             id="verify-token"
             value={token}
             onChange={(e) => setToken(e.target.value)}
-            placeholder="Nhập mã xác thực 6 chữ số hoặc token"
+            placeholder={isVi ? "Nhập mã xác thực 6 chữ số hoặc token" : "Enter 6-digit code or token"}
           />
         </div>
 
@@ -104,10 +119,12 @@ export function VerifyEmailCard() {
           {verifyMutation.isPending ? (
             <>
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              Đang xác thực...
+              {isVi ? "Đang xác thực..." : "Verifying..."}
             </>
-          ) : (
+          ) : isVi ? (
             "Xác thực tài khoản"
+          ) : (
+            "Verify Account"
           )}
         </Button>
       </form>
@@ -121,12 +138,16 @@ export function VerifyEmailCard() {
           className="w-full"
         >
           {cooldown > 0
-            ? `Gửi lại email xác thực (${cooldown}s)`
-            : "Gửi lại email xác thực"}
+            ? isVi
+              ? `Gửi lại email xác thực (${cooldown}s)`
+              : `Resend verification email (${cooldown}s)`
+            : isVi
+              ? "Gửi lại email xác thực"
+              : "Resend verification email"}
         </Button>
         <p className="text-center text-sm text-text-secondary">
           <Link href="/login" className="font-medium text-primary hover:underline">
-            Quay lại trang đăng nhập
+            {isVi ? "Quay lại trang đăng nhập" : "Back to Sign In"}
           </Link>
         </p>
       </div>

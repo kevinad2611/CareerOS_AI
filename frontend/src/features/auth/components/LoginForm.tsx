@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ApiClientError } from "@/lib/api-client";
+import { getAuthDict, useI18n } from "@/lib/i18n";
 import { useLoginMutation } from "../hooks/use-auth";
 import { loginFormSchema } from "../schemas";
 
@@ -16,6 +17,8 @@ export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const loginMutation = useLoginMutation();
+  const { locale } = useI18n();
+  const t = getAuthDict(locale).login;
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -28,7 +31,7 @@ export function LoginForm() {
 
     const parsed = loginFormSchema.safeParse({ email, password });
     if (!parsed.success) {
-      setFormError(parsed.error.issues[0]?.message ?? "Dữ liệu không hợp lệ.");
+      setFormError(t.invalidForm);
       return;
     }
 
@@ -45,9 +48,7 @@ export function LoginForm() {
         router.push(`/verify-email?email=${encodeURIComponent(parsed.data.email)}`);
         return;
       }
-      setFormError(
-        error instanceof ApiClientError ? error.message : "Đăng nhập không thành công.",
-      );
+      setFormError(error instanceof ApiClientError ? error.message : t.failedError);
     }
   }
 
@@ -56,12 +57,12 @@ export function LoginForm() {
       {formError ? <Alert variant="error">{formError}</Alert> : null}
 
       <div className="space-y-1.5">
-        <Label htmlFor="login-email">Email</Label>
+        <Label htmlFor="login-email">{t.emailLabel}</Label>
         <Input
           id="login-email"
           type="email"
           autoComplete="email"
-          placeholder="ban@congty.com"
+          placeholder="name@company.com"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
@@ -70,12 +71,9 @@ export function LoginForm() {
 
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
-          <Label htmlFor="login-password">Mật khẩu</Label>
-          <Link
-            href="/forgot-password"
-            className="text-xs font-medium text-primary hover:underline"
-          >
-            Quên mật khẩu?
+          <Label htmlFor="login-password">{t.passwordLabel}</Label>
+          <Link href="/forgot-password" className="text-xs font-medium text-primary hover:underline">
+            {t.forgotPassword}
           </Link>
         </div>
         <div className="relative">
@@ -83,7 +81,7 @@ export function LoginForm() {
             id="login-password"
             type={showPassword ? "text" : "password"}
             autoComplete="current-password"
-            placeholder="Nhập mật khẩu của bạn"
+            placeholder="••••••••"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className="pr-10"
@@ -93,7 +91,7 @@ export function LoginForm() {
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
             className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-foreground"
-            aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+            aria-label={showPassword ? "Hide password" : "Show password"}
           >
             {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>
@@ -104,17 +102,17 @@ export function LoginForm() {
         {loginMutation.isPending ? (
           <>
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            Đang đăng nhập...
+            {t.submitting}
           </>
         ) : (
-          "Đăng nhập"
+          t.submit
         )}
       </Button>
 
       <p className="text-center text-sm text-text-secondary">
-        Chưa có tài khoản?{" "}
+        {t.noAccount}{" "}
         <Link href="/register" className="font-medium text-primary hover:underline">
-          Tạo tài khoản miễn phí
+          {t.registerLink}
         </Link>
       </p>
     </form>

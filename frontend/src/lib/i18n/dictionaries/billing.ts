@@ -1,0 +1,108 @@
+import type { Locale } from "../types";
+
+export const billingDict = {
+  vi: {
+    pageTitle: "Gói dịch vụ & Thanh toán",
+    pageSubtitle: "Quản lý AI Quota hàng tháng và nâng cấp Premium 99.000 VNĐ/tháng qua VNPay hoặc MoMo.",
+    currentPlanLabel: "Gói hiện tại",
+    billingCycle: "Chu kỳ",
+    expiresAt: "Hết hạn",
+    unlimited: "Không giới hạn",
+    quotaUsedLabel: (used: number, limit: number) => `Đã dùng ${used}/${limit} lượt AI trong tháng`,
+    freePlanTitle: "Free Plan",
+    premiumPlanTitle: "Premium Plan",
+    activeBadge: "Đang sử dụng",
+    recommendedBadge: "Khuyên dùng",
+    perMonth: "VNĐ / tháng",
+    freePerks: [
+      "5 lượt AI mỗi tháng (Resume, Roadmap, Skill Gap, Portfolio)",
+      "Lưu trữ hồ sơ & lịch sử CV cơ bản",
+      "1 Public Portfolio URL + QR Code",
+    ],
+    premiumPerks: [
+      "Không giới hạn lượt phân tích CV, Roadmap, Skill Gap & Portfolio",
+      "Đầy đủ 4 mẫu Portfolio Website + PDF A4 song ngữ VI/EN",
+      "Ưu tiên AI Gateway đa mô hình (GPT-5 / Claude / Gemini)",
+      "Kích hoạt ngay lập tức sau thanh toán VNPay / MoMo",
+    ],
+    gatewayLabel: "Chọn cổng thanh toán",
+    payVnpay: "Thanh toán qua VNPay",
+    payMomo: "Thanh toán qua Ví MoMo",
+    alreadyPremium: "Tài khoản của bạn đang ở gói Premium",
+    historyTitle: "Lịch sử giao dịch",
+    noPayments: "Chưa có giao dịch thanh toán nào.",
+    statusLabels: {
+      succeeded: "Thành công",
+      pending: "Đang xử lý",
+      failed: "Thất bại",
+    },
+    result: {
+      successTitle: "Thanh toán thành công!",
+      successDesc: "Gói CareerOS Premium đã được kích hoạt — bạn có thể dùng AI không giới hạn ngay bây giờ.",
+      pendingTitle: "Đang xác nhận giao dịch...",
+      pendingDesc: "Hệ thống đang chờ webhook xác nhận từ cổng thanh toán. Trạng thái sẽ tự động cập nhật.",
+      failedTitle: "Thanh toán chưa hoàn tất",
+      failedDesc: "Giao dịch bị hủy hoặc không thành công. Bạn có thể thử lại bất kỳ lúc nào.",
+      backDashboard: "Về Dashboard",
+      retryBilling: "Quay lại trang Thanh toán",
+    },
+    toasts: {
+      redirecting: "Đang chuyển hướng tới cổng thanh toán...",
+      checkoutError: "Không thể khởi tạo phiên thanh toán.",
+    },
+  },
+  en: {
+    pageTitle: "Plans & Billing",
+    pageSubtitle: "Manage your monthly AI quota and upgrade to Premium (99,000 VND/month via VNPay or MoMo).",
+    currentPlanLabel: "Current Plan",
+    billingCycle: "Cycle",
+    expiresAt: "Expires",
+    unlimited: "Unlimited",
+    quotaUsedLabel: (used: number, limit: number) => `Used ${used}/${limit} AI requests this month`,
+    freePlanTitle: "Free Plan",
+    premiumPlanTitle: "Premium Plan",
+    activeBadge: "Current Plan",
+    recommendedBadge: "Recommended",
+    perMonth: "VND / month",
+    freePerks: [
+      "5 AI requests per month (Resume, Roadmap, Skill Gap, Portfolio)",
+      "Standard career profile & CV history",
+      "1 Public Portfolio URL + QR Code",
+    ],
+    premiumPerks: [
+      "Unlimited Resume Analysis, Roadmaps, Skill Gap & Portfolio runs",
+      "All 4 Portfolio Templates + Bilingual VI/EN A4 PDF Export",
+      "Multi-model AI Gateway resilience (GPT-5 / Claude / Gemini)",
+      "Instant activation after VNPay / MoMo checkout",
+    ],
+    gatewayLabel: "Select payment gateway",
+    payVnpay: "Pay with VNPay",
+    payMomo: "Pay with MoMo Wallet",
+    alreadyPremium: "Your account already has an active Premium plan",
+    historyTitle: "Payment History",
+    noPayments: "No payment transactions yet.",
+    statusLabels: {
+      succeeded: "Succeeded",
+      pending: "Pending",
+      failed: "Failed",
+    },
+    result: {
+      successTitle: "Payment Successful!",
+      successDesc: "CareerOS Premium is now active — enjoy unlimited AI analyses right away.",
+      pendingTitle: "Confirming your payment...",
+      pendingDesc: "Waiting for webhook confirmation from the payment gateway. Status updates automatically.",
+      failedTitle: "Payment Not Completed",
+      failedDesc: "The transaction was cancelled or failed. You can retry anytime.",
+      backDashboard: "Go to Dashboard",
+      retryBilling: "Back to Billing",
+    },
+    toasts: {
+      redirecting: "Redirecting to payment gateway...",
+      checkoutError: "Unable to create checkout session.",
+    },
+  },
+} as const;
+
+export function getBillingDict(locale: Locale) {
+  return billingDict[locale];
+}

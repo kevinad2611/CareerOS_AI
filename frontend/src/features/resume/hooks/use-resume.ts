@@ -2,7 +2,9 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { SUBSCRIPTION_STATUS_QUERY_KEY } from "@/features/subscription/hooks/use-subscription";
 import { ApiClientError } from "@/lib/api-client";
+import { getResumeDict, useI18n } from "@/lib/i18n";
 import {
   analyzeResumeRequest,
   fetchResumeDetail,
@@ -29,18 +31,17 @@ export function useResumeDetailQuery(resumeId: string | null) {
 
 export function useUploadResumeMutation() {
   const queryClient = useQueryClient();
+  const { locale } = useI18n();
+  const t = getResumeDict(locale).toasts;
 
   return useMutation({
     mutationFn: uploadResumeFile,
     onSuccess: (data) => {
       void queryClient.invalidateQueries({ queryKey: RESUMES_QUERY_KEY });
-      toast.success(`Đã tải lên và trích xuất CV "${data.file_name}" thành công!`);
+      toast.success(t.uploadSuccess(data.file_name));
     },
     onError: (error) => {
-      const msg =
-        error instanceof ApiClientError
-          ? error.message
-          : "Không thể tải lên CV. Vui lòng thử lại.";
+      const msg = error instanceof ApiClientError ? error.message : t.uploadError;
       toast.error(msg, { duration: 6000 });
     },
   });
@@ -48,22 +49,22 @@ export function useUploadResumeMutation() {
 
 export function useAnalyzeResumeMutation() {
   const queryClient = useQueryClient();
+  const { locale } = useI18n();
+  const t = getResumeDict(locale).toasts;
 
   return useMutation({
     mutationFn: analyzeResumeRequest,
     onSuccess: (data) => {
       void queryClient.invalidateQueries({ queryKey: RESUMES_QUERY_KEY });
       void queryClient.invalidateQueries({ queryKey: ["resume-detail", data.resume_id] });
-      toast.success(`Hoàn tất phân tích ATS — Điểm của bạn: ${data.ats_score}/100`);
+      void queryClient.invalidateQueries({ queryKey: SUBSCRIPTION_STATUS_QUERY_KEY });
+      toast.success(t.analyzeSuccess(data.ats_score));
     },
     onError: (error) => {
       if (error instanceof ApiClientError && error.status === 402) {
         return;
       }
-      const msg =
-        error instanceof ApiClientError
-          ? error.message
-          : "Phân tích CV gặp sự cố. Vui lòng thử lại.";
+      const msg = error instanceof ApiClientError ? error.message : t.analyzeError;
       toast.error(msg, { duration: 6000 });
     },
   });

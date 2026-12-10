@@ -3,6 +3,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ApiClientError } from "@/lib/api-client";
+import { getBillingDict, useI18n } from "@/lib/i18n";
 import { createCheckoutSession, fetchSubscriptionStatus } from "../api";
 
 export const SUBSCRIPTION_STATUS_QUERY_KEY = ["subscription-status"] as const;
@@ -16,17 +17,17 @@ export function useSubscriptionStatusQuery(refetchInterval?: number | false) {
 }
 
 export function useCheckoutMutation() {
+  const { locale } = useI18n();
+  const t = getBillingDict(locale).toasts;
+
   return useMutation({
     mutationFn: createCheckoutSession,
     onSuccess: (data) => {
-      toast.success("Đang chuyển hướng tới cổng thanh toán...");
+      toast.success(t.redirecting);
       window.location.assign(data.checkout_url);
     },
     onError: (error) => {
-      const msg =
-        error instanceof ApiClientError
-          ? error.message
-          : "Không thể khởi tạo phiên thanh toán.";
+      const msg = error instanceof ApiClientError ? error.message : t.checkoutError;
       toast.error(msg, { duration: 6000 });
     },
   });

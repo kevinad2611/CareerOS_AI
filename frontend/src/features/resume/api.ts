@@ -1,4 +1,5 @@
 import { apiRequest } from "@/lib/api-client";
+import type { Locale } from "@/lib/i18n";
 import {
   resumeAnalysisSchema,
   resumeDetailResponseSchema,
@@ -24,6 +25,7 @@ export async function uploadResumeFile(file: File): Promise<ResumeUploadResponse
 export async function analyzeResumeRequest(input: {
   resume_id: string;
   target_role?: string;
+  language?: Locale;
 }): Promise<ResumeAnalysis> {
   const res = await apiRequest("/resume/analyze", {
     method: "POST",

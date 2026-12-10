@@ -56,6 +56,7 @@ async def analyze_resume(
         user,
         resume_id=payload.resume_id,
         target_role=payload.target_role,
+        language=payload.language,
         ip_address=request.client.host if request.client else None,
         user_agent=request.headers.get("user-agent"),
     )

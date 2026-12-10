@@ -1,6 +1,6 @@
 # CareerOS AI — System Architecture, API Contracts & Database Design
 
-- **Phiên bản:** MVP 1.0 (Căn cứ [02_SAD_CareerOS_AI_v1.1_Full.md](./02_SAD_CareerOS_AI_v1.1_Full.md), [03_OpenAPI_CareerOS_AI_v1.0.md](./03_OpenAPI_CareerOS_AI_v1.0.md), [04_DDD_CareerOS_AI_v1.0.md](./04_DDD_CareerOS_AI_v1.0.md), [06_Deployment_Runbook_v1.0.md](./06_Deployment_Runbook_v1.0.md))
+- **Phiên bản:** MVP 1.0 — Rev 1.1 (Đồng bộ thực tế sau Phase 7: Supabase Cloud ES256/RLS, Gemini 3.5 Flash Lite, Dev Storage Fallback & Song ngữ VI/EN; căn cứ [02_SAD_CareerOS_AI_v1.1_Full.md](./02_SAD_CareerOS_AI_v1.1_Full.md), [03_OpenAPI_CareerOS_AI_v1.0.md](./03_OpenAPI_CareerOS_AI_v1.0.md), [04_DDD_CareerOS_AI_v1.0.md](./04_DDD_CareerOS_AI_v1.0.md), [06_Deployment_Runbook_v1.0.md](./06_Deployment_Runbook_v1.0.md))
 - **Kiến trúc chủ đạo:** **Modular Monolith** · **API First (REST)** · **Security By Design** · **AI Provider Agnostic (AI Gateway)**
 
 ---
@@ -48,13 +48,13 @@ flowchart TB
 ### 1.1 Tech Stack cố định (Immutable Stack)
 | Tầng hệ thống | Công nghệ bắt buộc | Mục đích cụ thể |
 | :--- | :--- | :--- |
-| **Frontend** | Next.js 15 (App Router), TypeScript (Strict), Tailwind CSS, Shadcn/UI, Lucide Icons, Zod, TanStack Query | SPA/SSR Web App, Public Portfolio `/p/[slug]`, form validation |
-| **Backend** | FastAPI (Python 3.12+), Pydantic v2, SQLAlchemy 2.0 (Async), Alembic, Celery, Redis | Modular Monolith REST API, async job processing (PDF/QR/Payment retry) |
-| **Primary Database** | PostgreSQL 16 (`asyncpg`, UUID PK, JSONB, TIMESTAMPTZ UTC) | Lưu trữ quan hệ & bán cấu trúc cho 16 bảng chuẩn DDD v1.0 |
+| **Frontend** | Next.js 15 (App Router), TypeScript (Strict), Tailwind CSS, Shadcn/UI, Lucide Icons, Zod, TanStack Query, Custom Typed i18n (`VI | EN`) | SPA/SSR Web App song ngữ VI/EN, Public Portfolio `/p/[slug]`, form validation |
+| **Backend** | FastAPI (Python 3.12+), Pydantic v2, SQLAlchemy 2.0 (Async), Alembic, Celery, Redis, `fpdf2` + `qrcode` | Modular Monolith REST API, sinh PDF A4 Unicode song ngữ VI/EN & QR Code, async jobs |
+| **Primary Database** | PostgreSQL 16 (`asyncpg` + TLS SSL, UUID PK, JSONB, TIMESTAMPTZ UTC) | Lưu trữ quan hệ & bán cấu trúc cho 16 bảng chuẩn DDD v1.0 (Docker local hoặc Supabase Cloud IPv4 Session Pooler + RLS) |
 | **Vector Search** | Qdrant + Embedding Model **BGE-M3** (1024-dim, Cosine) | Đối sánh ngữ nghĩa kỹ năng CV vs Target Role Benchmarks cho Skill Gap |
-| **Object Storage** | Cloudflare R2 (S3-compatible API + Bucket Versioning) | Lưu CV PDF/DOCX, PDF Portfolio, QR Code PNG, DB backup mã hóa |
-| **Authentication** | Supabase Auth (JWT + Refresh Token + Email Verification) | Quản lý danh tính, mã hóa mật khẩu, xác thực email, đặt lại mật khẩu |
-| **AI Providers** | OpenAI (`GPT-5`), Anthropic (`Claude`), Google (`Gemini`), Local (`Ollama`) | Thực thi các tác vụ AI chuyên biệt qua AI Gateway |
+| **Object Storage** | Cloudflare R2 (S3-compatible API + Bucket Versioning) + Dev local fallback (`.local_storage/`) | Lưu CV PDF/DOCX, PDF Portfolio, QR Code PNG, DB backup mã hóa |
+| **Authentication** | Supabase Auth (**ES256 JWKS** + HS256 fallback, Refresh Token, Email Verification) | Quản lý danh tính, mã hóa mật khẩu, xác thực email, đặt lại mật khẩu |
+| **AI Providers** | OpenAI (`gpt-5`), Anthropic (`claude-sonnet-4-20250514`), Google (`gemini-3.5-flash-lite`), Local (`llama3.2:3b` via Ollama) | Thực thi các tác vụ AI chuyên biệt qua AI Gateway |
 | **Monitoring** | Sentry (Error Tracking), Prometheus (Metrics), Grafana (Dashboards/Alerts) | Giám sát latency, error rate < 1%, AI cost/token, uptime ≥ 99% |
 | **Infrastructure** | Docker Compose (DEV), Hetzner VPS + Cloudflare CDN (UAT/PROD), GitHub Actions | Triển khai gọn nhẹ, chi phí tối ưu, CI/CD tự động |
 
@@ -72,20 +72,23 @@ Mọi lời gọi LLM trong toàn bộ hệ thống **bắt buộc** đi qua mod
    - `ROLE`: Định danh chuyên gia (ví dụ: Principal Technical Recruiter / Staff Career Coach).
    - `CONTEXT`: Dữ liệu có cấu trúc từ CV/Profile/Qdrant Benchmarks (đã loại bỏ PII nhạy cảm không cần thiết và tối ưu token).
    - `TASK`: Nhiệm vụ chính xác cần thực thi.
-   - `CONSTRAINTS`: Ràng buộc chống bịa đặt (`No Hallucination`), ngôn ngữ đầu ra, giới hạn độ dài, quy tắc JSON Output Only.
+   - `CONSTRAINTS`: Ràng buộc chống bịa đặt (`No Hallucination`), chỉ thị ngôn ngữ đầu ra tường minh (`vi` | `en` từ `app/core/i18n.py:build_language_constraint`), giới hạn độ dài, quy tắc JSON Output Only.
    - `OUTPUT_SCHEMA`: JSON Schema sinh trực tiếp từ Pydantic v2 model đích.
    - `VALIDATION`: Tiêu chí tự kiểm tra logic trước khi trả kết quả (ví dụ: `ats_score` nằm trong `0..100`, `roadmap.length >= 12`).
 
-2. **Model Router & Cơ chế Fallback:**
-| Tác vụ AI (`feature`) | Model chính (Primary) | Model dự phòng (Fallback) | Timeout |
+2. **Model Router & Cơ chế Fallback 3 tầng:**
+| Tác vụ AI (`feature`) | Model chính (Primary) | Model dự phòng (Fallback) | Timeout cấu hình |
 | :--- | :--- | :--- | :--- |
-| `resume_ats_analysis` (ATS Score, Summary, Skills, Recommendations) | **GPT-5** | **Claude** | `7.5s` (tổng < 10s) |
-| `career_roadmap` (12-Month Career Roadmap & Certifications) | **GPT-5** | **Claude** | `7.5s` (tổng < 10s) |
-| `portfolio_generation` & `cv_rewrite` (Portfolio Content & Rewrite) | **Claude** | **GPT-5** | `7.5s` (tổng < 10s) |
-| `skill_gap_analysis` (Skill Gap Matrix & Priorities) | **Gemini** | **Claude** | `7.5s` (tổng < 10s) |
-| `text_classification` (Role/Skill Classification, Intent Tagging) | **Ollama** | **Gemini** | `3.0s` |
+| `resume_ats_analysis` (ATS Score, Summary, Skills, Recommendations) | **GPT-5** (`gpt-5`) | **Claude** (`claude-sonnet-4-20250514`) | `AI_REQUEST_TIMEOUT_SECONDS` (mặc định `7.5s`; dev `15.0s`, SLA < 10s) |
+| `career_roadmap` (12-Month Career Roadmap & Certifications) | **GPT-5** (`gpt-5`) | **Claude** (`claude-sonnet-4-20250514`) | `AI_REQUEST_TIMEOUT_SECONDS` |
+| `portfolio_generation` & `cv_rewrite` (Portfolio Content & Rewrite) | **Claude** (`claude-sonnet-4-20250514`) | **GPT-5** (`gpt-5`) | `AI_REQUEST_TIMEOUT_SECONDS` |
+| `skill_gap_analysis` (Skill Gap Matrix & Priorities) | **Gemini** (`gemini-3.5-flash-lite`) | **Claude** (`claude-sonnet-4-20250514`) | `AI_REQUEST_TIMEOUT_SECONDS` |
+| `text_classification` (Role/Skill Classification, Intent Tagging) | **Ollama** (`llama3.2:3b`) | **Gemini** (`gemini-3.5-flash-lite`) | `3.0s` |
 
-   - **Cơ chế Fallback bắt buộc:** Khi `GPT-5` trả HTTP 429/5xx, timeout, hoặc trả về JSON không hợp lệ sau 1 lần repair, Router tự động chuyển ngay sang `Claude` và đánh dấu `fallback_used = true` trong `ai_usage_logs`.
+   - **Cơ chế Fallback bắt buộc (SAD v1.1 + Tertiary Configured-Provider Fallback):**
+     1. Khi model chính (ví dụ `GPT-5`) trả HTTP 429/5xx, timeout, hoặc JSON sai schema, Router tự động chuyển sang model dự phòng (`Claude`) và ghi `fallback_used = true` trong `ai_usage_logs`.
+     2. Khi **cả Primary và Fallback đều chưa cấu hình API key** (`PROVIDER_NOT_CONFIGURED`), AI Gateway tự động chuyển tiếp sang **bất kỳ cloud provider nào đã có key** (`OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GEMINI_API_KEY`) để môi trường DEV/Cloud chỉ cần 1 key duy nhất (ví dụ `GEMINI_API_KEY` với `gemini-3.5-flash-lite`) vẫn chạy đủ 100% tính năng AI.
+     3. Nếu không có bất kỳ khóa AI nào được cấu hình, Gateway trả mã lỗi tường minh HTTP `503` (`code: "AI_PROVIDER_NOT_CONFIGURED"`).
 
 3. **Output Validator:**
    - Parse strict JSON -> validate bằng Pydantic v2 schema (`model_validate`).
@@ -113,7 +116,8 @@ CareerOS/
 │   ├── PRD.md
 │   ├── UI_UX_SPEC.md
 │   ├── ARCHITECTURE.md
-│   └── PLAN.md
+│   ├── PLAN.md
+│   └── UAT_AND_DR_RUNBOOK.md
 ├── infra/
 │   ├── docker-compose.dev.yml        # Postgres 16, Redis, Qdrant, Ollama, Backend, Celery, Frontend
 │   ├── docker-compose.prod.yml       # Production stack + Nginx/Caddy + Prometheus + Grafana
@@ -150,18 +154,22 @@ CareerOS/
 │       │   │       └── result/page.tsx
 │       │   └── p/[slug]/page.tsx     # Public Portfolio Website (SSR)
 │       ├── components/
+│       │   ├── providers.tsx         # I18nProvider + QueryClientProvider
 │       │   ├── ui/                   # Shadcn/UI primitives
-│       │   └── shared/               # AppSidebar, Topbar, EmptyState, QuotaBanner, AiStepper
+│       │   └── shared/               # DashboardShell, LanguageSwitcher, OutputLanguageSelector, LocalizedPageHeader, EmptyState, QuotaBanner, UpgradePaywallModal, AiProgressStepper
 │       ├── features/
-│       │   ├── auth/                 # components/, hooks/, schemas.ts, api.ts
+│       │   ├── auth/                 # components/, hooks/, schemas.ts, api.ts, session.ts
+│       │   ├── dashboard/            # CareerDashboard, DashboardKpiGrid, DashboardActivityPanels
+│       │   ├── marketing/            # LandingHomeContent, LandingNavbar, HeroPreviewCard, TargetRolesTabs, PricingSection
 │       │   ├── profile/
 │       │   ├── resume/
 │       │   ├── career/
-│       │   ├── portfolio/
+│       │   ├── portfolio/            # PortfolioBuilderWorkspace, PortfolioRenderer, PublicPortfolioView, QrCodeDialog
 │       │   └── subscription/
 │       ├── lib/
 │       │   ├── api-client.ts         # Fetch wrapper + Bearer JWT + Auto-Refresh
 │       │   ├── query-client.ts
+│       │   ├── i18n/                 # types.ts, server.ts, context.tsx, index.ts, dictionaries/*
 │       │   └── utils.ts
 │       └── types/
 │           └── api.ts
@@ -183,21 +191,22 @@ CareerOS/
     │   ├── main.py                   # FastAPI app, routers, CORS, Sentry, Prometheus
     │   ├── core/
     │   │   ├── config.py             # Pydantic BaseSettings (.env)
-    │   │   ├── database.py           # Async SQLAlchemy engine & session
-    │   │   ├── security.py           # JWT validation, RBAC, current_user dependency
-    │   │   ├── rate_limit.py         # Redis sliding-window rate limiter
-    │   │   ├── storage.py            # Cloudflare R2 S3 client
+    │   │   ├── database.py           # Async SQLAlchemy engine & Cloud URL normalizer + SSL
+    │   │   ├── i18n.py               # OutputLanguage (vi|en) & LLM language constraints
+    │   │   ├── security.py           # Supabase ES256 JWKS + HS256 JWT validation & RBAC
+    │   │   ├── rate_limit.py         # Redis/Upstash sliding-window rate limiter (dev-safe)
+    │   │   ├── storage.py            # Cloudflare R2 S3 client + dev-only .local_storage/ fallback
     │   │   ├── vector.py             # Qdrant + BGE-M3 client
     │   │   ├── celery_app.py         # Celery + Redis config
-    │   │   └── exceptions.py         # Standardized error handlers
+    │   │   └── exceptions.py         # Standardized error handlers (incl. 503 DATABASE_UNAVAILABLE)
     │   └── modules/
     │       ├── auth/                 # router.py, service.py, schemas.py, models.py
     │       ├── profile/              # router.py, service.py, schemas.py, models.py
     │       ├── resume/               # router.py, service.py, schemas.py, models.py, parser.py
     │       ├── career/               # router.py, service.py, schemas.py, models.py
-    │       ├── portfolio/            # router.py, service.py, schemas.py, models.py, pdf_qr.py, templates/
-    │       ├── subscription/         # router.py, service.py, schemas.py, models.py, quota.py, gateways/ (vnpay.py, momo.py)
-    │       ├── ai_gateway/           # service.py, prompt_builder.py, router.py, validator.py, providers/ (gpt5.py, claude.py, gemini.py, ollama.py), models.py
+    │       ├── portfolio/            # router.py, service.py, schemas.py, models.py, pdf_qr.py (fpdf2 + qrcode)
+    │       ├── subscription/         # router.py, service.py, schemas.py, models.py, quota.py, tasks.py, gateways/ (vnpay.py, momo.py)
+    │       ├── ai_gateway/           # service.py, prompt_builder.py, router.py, validator.py, embeddings.py, seed_benchmarks.py, providers/ (gpt5.py, claude.py, gemini.py, ollama.py), models.py
     │       └── audit/                # service.py, models.py
     └── tests/
         ├── conftest.py
@@ -286,7 +295,7 @@ Response thành công trả JSON envelope `{ "data": ..., "meta": { "request_id"
 - **`POST /api/v1/resume/upload`** (`multipart/form-data`, field `file`: `.pdf` | `.docx`, max `10MB`)
   - Response `201`: `{ "data": { "resume_id": "uuid", "file_name": "cv_nguyen_a.pdf", "file_url": "https://cdn.careeros.ai/resumes/...", "file_size_bytes": 245120, "mime_type": "application/pdf", "parse_status": "parsed", "extracted_char_count": 3420, "created_at": "..." } }`
 - **`POST /api/v1/resume/analyze`**
-  - Request: `{ "resume_id": "uuid", "target_role": "Cloud Security Engineer" }` (`target_role` optional)
+  - Request: `{ "resume_id": "uuid", "target_role": "Cloud Security Engineer", "language": "vi" | "en" }` (`target_role` optional, `language` mặc định `"vi"`)
   - Response `200` (< 10s, tương thích 100% OpenAPI v1.0):
     ```json
     {
@@ -315,9 +324,10 @@ Response thành công trả JSON envelope `{ "data": ..., "meta": { "request_id"
 | `POST /api/v1/career/roadmap` | Core OpenAPI v1.0 | Bearer JWT + AI Quota | `200`, `401`, `402`, `422`, `429`, `503` |
 | `POST /api/v1/career/skill-gap` | Core OpenAPI v1.0 | Bearer JWT + AI Quota | `200`, `401`, `402`, `422`, `429`, `503` |
 | `GET /api/v1/career/roadmap` | Supporting | Bearer JWT | `200`, `401` |
+| `PATCH /api/v1/career/roadmap/{roadmap_id}/milestones` | Supporting | Bearer JWT | `200`, `400`, `401`, `404` |
 
 - **`POST /api/v1/career/roadmap`**
-  - Request: `{ "current_role": "IT Support", "target_role": "Cloud Security Engineer", "resume_id": "uuid-optional" }`
+  - Request: `{ "current_role": "IT Support", "target_role": "Cloud Security Engineer", "resume_id": "uuid-optional", "language": "vi" | "en" }` (`language` mặc định `"vi"`)
   - Response `200` (< 10s):
     ```json
     {
@@ -338,7 +348,7 @@ Response thành công trả JSON envelope `{ "data": ..., "meta": { "request_id"
     ```
     *(Ràng buộc Validator: `roadmap.length >= 12`)*
 - **`POST /api/v1/career/skill-gap`**
-  - Request: `{ "current_role": "IT Support", "target_role": "Cloud Security Engineer", "current_skills": ["Linux", "TCP/IP"] }`
+  - Request: `{ "current_role": "IT Support", "target_role": "Cloud Security Engineer", "current_skills": ["Linux", "TCP/IP"], "language": "vi" | "en" }` (`language` mặc định `"vi"`)
   - Response `200` (< 10s):
     ```json
     {
@@ -366,8 +376,8 @@ Response thành công trả JSON envelope `{ "data": ..., "meta": { "request_id"
 | `GET /api/v1/portfolio/public/{slug}` | Supporting | Public | `200`, `404` |
 
 - **`POST /api/v1/portfolio/generate`**
-  - Request: `{ "template": "it_professional" | "data_analyst" | "engineer" | "manager", "slug": "nguyen-van-a", "resume_id": "uuid-optional" }`
-  - Response `201` (khớp 100% khóa `portfolio_url`, `pdf_url`, `qr_url` từ OpenAPI v1.0):
+  - Request: `{ "template": "it_professional" | "data_analyst" | "engineer" | "manager", "slug": "nguyen-van-a", "resume_id": "uuid-optional", "language": "vi" | "en" }` (`language` mặc định `"vi"`)
+  - Response `201` (khớp 100% khóa `portfolio_url`, `pdf_url`, `qr_url` từ OpenAPI v1.0; `content.language` lưu ngôn ngữ xuất bản trong JSONB và áp dụng đồng bộ cho PDF A4):
     ```json
     {
       "data": {
@@ -377,12 +387,13 @@ Response thành công trả JSON envelope `{ "data": ..., "meta": { "request_id"
         "portfolio_url": "https://careeros.ai/p/nguyen-van-a",
         "pdf_url": "https://cdn.careeros.ai/portfolios/uuid/portfolio.pdf",
         "qr_url": "https://cdn.careeros.ai/portfolios/uuid/qr.png",
-        "content": { "hero_title": "...", "about": "...", "highlights": [], "projects": [] },
+        "content": { "hero_title": "...", "about": "...", "highlights": [], "projects": [], "language": "vi" },
         "is_published": true,
         "model_used": "claude"
       }
     }
     ```
+  *(Lưu ý môi trường DEV: khi `APP_ENV=development` và chưa cấu hình khóa Cloudflare R2, tệp CV/PDF/QR được lưu cục bộ tại `backend/.local_storage/` (gitignored) và phục vụ qua `/api/v1/local-assets/*`; trên UAT/PROD bắt buộc cấu hình R2, nếu thiếu trả `503 STORAGE_NOT_CONFIGURED`.)*
 
 ### 4.6 Subscription Management Module (`SF-06`)
 
@@ -480,19 +491,22 @@ Response thành công trả JSON envelope `{ "data": ..., "meta": { "request_id"
 ## 6. Bảo mật, Vận hành & Khôi phục thảm họa (Security & Operations)
 
 ### 6.1 Kiến trúc Bảo mật (Security By Design — OWASP Top 10)
-- **Authentication & Authorization:** Xác thực JWT chữ ký Supabase Auth tại FastAPI Dependency; kiểm tra quyền sở hữu tài nguyên (IDOR protection: luôn filter `WHERE id = :id AND user_id = :current_user_id`).
-- **Password & Secrets:** Hashing ủy thác cho Supabase Auth (bcrypt/Argon2); cấm tuyệt đối hardcode secrets; quản lý qua `.env` nạp bằng Pydantic `BaseSettings`, file `.env` nằm trong `.gitignore`.
-- **Rate Limiting (Redis Sliding Window):**
+- **Authentication & Authorization:** Xác thực JWT chữ ký **Supabase ES256 JWKS** (`pyjwt[crypto]`, kèm fallback HS256 cho dev/test) tại FastAPI Dependency; kiểm tra quyền sở hữu tài nguyên (IDOR protection: luôn filter `WHERE id = :id AND user_id = :current_user_id`); bật **Row Level Security (RLS)** trên toàn bộ 17 bảng `public` (16 bảng nghiệp vụ + `alembic_version`) trên Supabase Cloud.
+- **Database Resilience & CORS Safety:** Chuẩn hóa `DATABASE_URL` sang `postgresql+asyncpg://` + TLS SSL (`database.py`), hỗ trợ Supabase IPv4 Session Pooler, escape `%` -> `%%` trong `alembic/env.py`; xử lý `SQLAlchemyError`/`OSError` bằng HTTP `503 DATABASE_UNAVAILABLE` trong chuỗi CORS middleware (`exceptions.py`).
+- **Password & Secrets:** Hashing ủy thác cho Supabase Auth (bcrypt/Argon2); cấm tuyệt đối hardcode secrets; quản lý qua `.env` nạp bằng Pydantic `BaseSettings`, file `.env`, `backend/.env`, `frontend/.env.local` và `backend/.local_storage/` nằm trong `.gitignore`.
+- **Rate Limiting (Redis / Upstash TLS Sliding Window):**
   - Auth endpoints (`/auth/login`, `/auth/register`, `/auth/forgot-password`): `10 req / phút / IP`.
   - General API: `120 req / phút / user`.
   - AI endpoints: `10 req / phút / user` (fair-use ngay cả với Premium).
-- **Input & File Security:** Validate 100% đầu vào bằng **Zod** (Frontend) và **Pydantic v2** (Backend); kiểm tra magic bytes của file PDF/DOCX trước khi lưu R2; tạo tên file UUID ngẫu nhiên trên R2 để chống Path Traversal.
+  - Tự động hỗ trợ `rediss://` (Upstash TLS) và bỏ qua an toàn khi Redis offline ở môi trường `development`.
+- **Input & File Security:** Validate 100% đầu vào bằng **Zod** (Frontend) và **Pydantic v2** (Backend); kiểm tra magic bytes của file PDF/DOCX trước khi lưu R2; tạo tên file UUID ngẫu nhiên trên R2 và kiểm tra `Path.is_relative_to()` cho local dev fallback để chống Path Traversal.
 - **Transport & Headers:** Bắt buộc **TLS 1.3** (Cloudflare Full Strict); cấu hình CORS whitelist đúng domain frontend; Security Headers (`HSTS`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `CSP`).
 - **Payment Integrity:** Xác thực chữ ký HMAC-SHA512 (VNPay) / HMAC-SHA256 (MoMo), xác minh đúng số tiền `99000` VND, dùng `idempotency_key` + `SELECT ... FOR UPDATE` chống cộng trùng, Celery retry tối đa 5 lần với exponential backoff khi đồng bộ hóa đơn bị lỗi mạng, ghi log 100% vào `audit_logs`.
 
 ### 6.2 Môi trường triển khai, Backup, Rollback & DR (Runbook v1.0)
 - **Môi trường:**
-  - `DEV`: Local **Docker Compose** (đầy đủ Postgres 16, Redis, Qdrant, Ollama, Backend, Celery, Frontend).
+  - `DEV (Cách A — Docker Compose)`: Local **Docker Compose** (đầy đủ Postgres 16, Redis, Qdrant, Ollama, Backend, Celery, Frontend).
+  - `DEV (Cách B — Cloud-Dev không cần Docker)`: Chạy trực tiếp `uvicorn` + `next dev` kết nối **Supabase Cloud** (`ap-southeast-1`, IPv4 Session Pooler + ES256 JWKS + RLS), ít nhất 1 AI key (vd: `GEMINI_API_KEY` dùng `gemini-3.5-flash-lite`) và dev storage fallback `.local_storage/`.
   - `UAT`: **Hetzner VPS** (Staging) tách biệt DB & VNPay/MoMo Sandbox.
   - `PROD`: **Cloudflare CDN + Hetzner VPS + PostgreSQL 16 + Redis + Qdrant + Cloudflare R2**.
 - **CI/CD (GitHub Actions):** `Feature Branch -> Pull Request -> Code Review & Automated CI (Lint, Typecheck, Pytest, Migration check) -> Merge to main -> Build & Push Docker Image (commit SHA tag) -> SSH Rolling Deploy to Hetzner VPS`.

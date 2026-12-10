@@ -1,16 +1,20 @@
+import logging
 import time
 from collections.abc import Callable, Coroutine
 from typing import Any
 
 from fastapi import Request, status
 from redis.asyncio import Redis
+from redis.exceptions import RedisError
 
 from app.core.config import get_settings
 from app.core.exceptions import AppException
 
+logger = logging.getLogger(__name__)
+
 
 class RateLimiter:
-    """Sliding-window rate limiter backed by Redis."""
+    """Sliding-window rate limiter backed by Redis (supports TLS rediss:// for Upstash)."""
 
     def __init__(self, redis_client: Redis | None = None) -> None:
         self._redis = redis_client
@@ -18,23 +22,36 @@ class RateLimiter:
     def _get_client(self) -> Redis:
         if self._redis is None:
             settings = get_settings()
-            self._redis = Redis.from_url(settings.redis_url, decode_responses=True)
+            self._redis = Redis.from_url(
+                settings.redis_url,
+                decode_responses=True,
+                socket_connect_timeout=2,
+                socket_timeout=2,
+            )
         return self._redis
 
     async def check_limit(self, key: str, max_requests: int, window_seconds: int) -> None:
-        client = self._get_client()
-        now_ms = int(time.time() * 1000)
-        window_start_ms = now_ms - window_seconds * 1000
-        redis_key = f"rl:{key}"
+        settings = get_settings()
+        try:
+            client = self._get_client()
+            now_ms = int(time.time() * 1000)
+            window_start_ms = now_ms - window_seconds * 1000
+            redis_key = f"rl:{key}"
 
-        async with client.pipeline(transaction=True) as pipe:
-            pipe.zremrangebyscore(redis_key, 0, window_start_ms)
-            pipe.zadd(redis_key, {str(now_ms): now_ms})
-            pipe.zcard(redis_key)
-            pipe.expire(redis_key, window_seconds)
-            results = await pipe.execute()
+            async with client.pipeline(transaction=True) as pipe:
+                pipe.zremrangebyscore(redis_key, 0, window_start_ms)
+                pipe.zadd(redis_key, {str(now_ms): now_ms})
+                pipe.zcard(redis_key)
+                pipe.expire(redis_key, window_seconds)
+                results = await pipe.execute()
 
-        request_count = int(results[2])
+            request_count = int(results[2])
+        except (RedisError, OSError) as exc:
+            if settings.app_env == "development":
+                logger.warning("Redis unavailable in development; skipping rate limit: %s", exc)
+                return
+            raise
+
         if request_count > max_requests:
             raise AppException(
                 code="RATE_LIMIT_EXCEEDED",

@@ -8,6 +8,7 @@ from fastapi import status
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.exceptions import AppException
 from app.modules.ai_gateway.models import AIUsageLog
 from app.modules.ai_gateway.prompt_builder import PromptBuilder
@@ -80,40 +81,75 @@ class AIGatewayService:
             (route.fallback_provider, route.fallback_model, True),
         ]
 
+        settings = get_settings()
         last_error_code = "AI_GATEWAY_ERROR"
         last_provider = route.primary_provider
         last_model = route.primary_model
+        all_unconfigured = True
+        tried_providers: set[AIProviderName] = set()
 
-        for provider_name, model_name, is_fallback in attempts:
-            provider = self._providers[provider_name]
-            last_provider = provider_name
-            last_model = model_name
-            try:
-                call_result = await provider.generate_json(
-                    model=model_name,
-                    system_prompt=system_prompt,
-                    user_prompt=user_prompt,
-                    timeout_seconds=route.timeout_seconds,
-                )
-                validated = OutputValidator.parse_and_validate(
-                    call_result.raw_text, response_schema
-                )
-                return await self._record_success(
-                    db=db,
-                    user_id=user_id,
-                    feature=feature,
-                    call_result=call_result,
-                    validated=validated,
-                    fallback_used=is_fallback,
-                    billing_month=billing_month,
-                    overall_start=overall_start,
-                )
-            except AIProviderError as exc:
-                last_error_code = exc.code
-                continue
-            except OutputValidationError:
-                last_error_code = "INVALID_AI_JSON_OUTPUT"
-                continue
+        async def _try_candidates(
+            candidates: list[tuple[AIProviderName, str, bool]],
+        ) -> GatewayResponse[T] | None:
+            nonlocal last_error_code, last_provider, last_model, all_unconfigured
+            for provider_name, model_name, is_fallback in candidates:
+                tried_providers.add(provider_name)
+                provider = self._providers[provider_name]
+                last_provider = provider_name
+                last_model = model_name
+                try:
+                    call_result = await provider.generate_json(
+                        model=model_name,
+                        system_prompt=system_prompt,
+                        user_prompt=user_prompt,
+                        timeout_seconds=route.timeout_seconds,
+                    )
+                    validated = OutputValidator.parse_and_validate(
+                        call_result.raw_text, response_schema
+                    )
+                    return await self._record_success(
+                        db=db,
+                        user_id=user_id,
+                        feature=feature,
+                        call_result=call_result,
+                        validated=validated,
+                        fallback_used=is_fallback,
+                        billing_month=billing_month,
+                        overall_start=overall_start,
+                    )
+                except AIProviderError as exc:
+                    last_error_code = exc.code
+                    if exc.code != "PROVIDER_NOT_CONFIGURED":
+                        all_unconfigured = False
+                    continue
+                except OutputValidationError:
+                    last_error_code = "INVALID_AI_JSON_OUTPUT"
+                    all_unconfigured = False
+                    continue
+            return None
+
+        response = await _try_candidates(attempts)
+        if response is not None:
+            return response
+
+        if all_unconfigured:
+            configured_fallbacks: list[tuple[AIProviderName, str, bool]] = []
+            for candidate_provider, candidate_model, api_key in (
+                (AIProviderName.OPENAI, settings.openai_model_primary, settings.openai_api_key),
+                (
+                    AIProviderName.ANTHROPIC,
+                    settings.anthropic_model_primary,
+                    settings.anthropic_api_key,
+                ),
+                (AIProviderName.GOOGLE, settings.gemini_model_primary, settings.gemini_api_key),
+            ):
+                if api_key and candidate_provider not in tried_providers:
+                    configured_fallbacks.append((candidate_provider, candidate_model, True))
+
+            if configured_fallbacks:
+                response = await _try_candidates(configured_fallbacks)
+                if response is not None:
+                    return response
 
         total_latency_ms = int((time.perf_counter() - overall_start) * 1000)
         db.add(
@@ -135,6 +171,18 @@ class AIGatewayService:
             )
         )
         await db.flush()
+        if last_error_code == "PROVIDER_NOT_CONFIGURED":
+            message = (
+                "Chưa cấu hình API key AI (OPENAI_API_KEY, ANTHROPIC_API_KEY hoặc GEMINI_API_KEY) "
+                "trong backend/.env."
+                if settings.app_env == "development"
+                else "AI provider is not configured on the server."
+            )
+            raise AppException(
+                code="AI_PROVIDER_NOT_CONFIGURED",
+                message=message,
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
         raise AppException(
             code="AI_SERVICE_UNAVAILABLE",
             message="AI service is temporarily unavailable. Please try again shortly.",

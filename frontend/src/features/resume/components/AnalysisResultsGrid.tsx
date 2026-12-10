@@ -9,6 +9,7 @@ import {
   useUpdateUserProfileMutation,
   useUserProfileQuery,
 } from "@/features/profile/hooks/use-profile";
+import { getResumeDict, useI18n } from "@/lib/i18n";
 import type { ResumeAnalysis } from "../schemas";
 import { AtsScoreCard } from "./AtsScoreCard";
 
@@ -23,19 +24,19 @@ const PRIORITY_BADGE: Record<"high" | "medium" | "low", "error" | "warning" | "o
 };
 
 export function AnalysisResultsGrid({ analysis }: AnalysisResultsGridProps) {
+  const { locale, isVi } = useI18n();
+  const t = getResumeDict(locale).results;
   const profileQuery = useUserProfileQuery();
   const updateProfile = useUpdateUserProfileMutation();
 
   async function handleSyncSkillsToProfile() {
     const profile = profileQuery.data;
     if (!profile) {
-      toast.error("Chưa tải được hồ sơ cá nhân để đồng bộ.");
+      toast.error(isVi ? "Chưa tải được hồ sơ cá nhân để đồng bộ." : "User profile not loaded yet.");
       return;
     }
 
-    const existingNames = new Set(
-      profile.skills.map((s) => s.name.trim().toLowerCase()),
-    );
+    const existingNames = new Set(profile.skills.map((s) => s.name.trim().toLowerCase()));
     const additions = analysis.extracted_skills
       .filter((name) => !existingNames.has(name.trim().toLowerCase()))
       .map((name) => ({
@@ -46,7 +47,11 @@ export function AnalysisResultsGrid({ analysis }: AnalysisResultsGridProps) {
       }));
 
     if (additions.length === 0) {
-      toast.info("Toàn bộ kỹ năng từ CV đã có trong Hồ sơ cá nhân.");
+      toast.info(
+        isVi
+          ? "Toàn bộ kỹ năng từ CV đã có trong Hồ sơ cá nhân."
+          : "All extracted skills are already in your Career Profile.",
+      );
       return;
     }
 
@@ -66,10 +71,12 @@ export function AnalysisResultsGrid({ analysis }: AnalysisResultsGridProps) {
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle className="text-base">
-              Kỹ năng trích xuất từ CV ({analysis.extracted_skills.length})
+              {t.extractedSkillsTitle} ({analysis.extracted_skills.length})
             </CardTitle>
             <p className="mt-1 text-xs text-text-secondary">
-              Đồng bộ nhanh vào User Profile để dùng cho Career Coach và Portfolio.
+              {isVi
+                ? "Đồng bộ nhanh vào Hồ sơ cá nhân để dùng cho Career Coach và Portfolio."
+                : "Sync directly into your Career Profile for Career Coach and Portfolio generation."}
             </p>
           </div>
           <Button
@@ -83,7 +90,7 @@ export function AnalysisResultsGrid({ analysis }: AnalysisResultsGridProps) {
             ) : (
               <RefreshCw className="mr-1.5 h-4 w-4" />
             )}
-            Đồng bộ vào User Profile
+            {isVi ? "Đồng bộ vào Hồ sơ" : "Sync to Profile"}
           </Button>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">
@@ -100,7 +107,7 @@ export function AnalysisResultsGrid({ analysis }: AnalysisResultsGridProps) {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base text-success">
               <CheckCircle2 className="h-5 w-5" />
-              Điểm mạnh (Strengths)
+              {t.strengthsTitle}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -119,7 +126,7 @@ export function AnalysisResultsGrid({ analysis }: AnalysisResultsGridProps) {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base text-error">
               <AlertTriangle className="h-5 w-5" />
-              Điểm cần khắc phục (Weaknesses)
+              {t.weaknessesTitle}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -139,7 +146,7 @@ export function AnalysisResultsGrid({ analysis }: AnalysisResultsGridProps) {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Sparkles className="h-5 w-5 text-ai-accent" />
-            Đề xuất cải thiện cụ thể (Actionable Recommendations)
+            {t.recommendationsTitle}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -150,8 +157,12 @@ export function AnalysisResultsGrid({ analysis }: AnalysisResultsGridProps) {
             >
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <Badge variant={PRIORITY_BADGE[rec.priority]} className="uppercase">
-                    {rec.priority}
+                  <Badge variant={PRIORITY_BADGE[rec.priority]}>
+                    {rec.priority === "high"
+                      ? t.priorityHigh
+                      : rec.priority === "medium"
+                        ? t.priorityMedium
+                        : t.priorityLow}
                   </Badge>
                   <span className="font-mono text-xs uppercase text-text-secondary">
                     {rec.section}

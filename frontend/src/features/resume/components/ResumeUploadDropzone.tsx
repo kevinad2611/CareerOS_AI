@@ -4,6 +4,7 @@ import { FileUp, Loader2 } from "lucide-react";
 import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { getResumeDict, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -18,6 +19,8 @@ export function ResumeUploadDropzone({
   isUploading,
   onFileSelected,
 }: ResumeUploadDropzoneProps) {
+  const { locale } = useI18n();
+  const t = getResumeDict(locale).dropzone;
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [dragging, setDragging] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -28,11 +31,11 @@ export function ResumeUploadDropzone({
 
     const lower = file.name.toLowerCase();
     if (!ALLOWED_EXTENSIONS.some((ext) => lower.endsWith(ext))) {
-      setLocalError("Chỉ hỗ trợ file CV định dạng .pdf hoặc .docx.");
+      setLocalError(t.invalidType);
       return;
     }
     if (file.size > MAX_BYTES) {
-      setLocalError("Dung lượng file vượt quá giới hạn tối đa 10 MB.");
+      setLocalError(t.tooLarge);
       return;
     }
     onFileSelected(file);
@@ -85,13 +88,9 @@ export function ResumeUploadDropzone({
         </div>
 
         <h3 className="mt-3 text-base font-semibold text-foreground">
-          {isUploading
-            ? "Đang tải lên Cloudflare R2 & trích xuất CV..."
-            : "Kéo thả file CV vào đây hoặc chọn từ máy"}
+          {isUploading ? t.uploading : t.prompt}
         </h3>
-        <p className="mt-1 text-xs text-text-secondary">
-          Hỗ trợ PDF có text layer &amp; Word (.docx) · Tối đa 10 MB
-        </p>
+        <p className="mt-1 text-xs text-text-secondary">{t.hint}</p>
 
         <Button
           type="button"
@@ -101,7 +100,7 @@ export function ResumeUploadDropzone({
           onClick={() => inputRef.current?.click()}
           className="mt-4"
         >
-          Chọn file CV
+          {t.pickFile}
         </Button>
       </div>
     </div>

@@ -60,6 +60,7 @@ export const portfolioContentSchema = z.object({
     }),
   ),
   call_to_action: z.string(),
+  language: z.enum(["vi", "en"]).optional().default("vi"),
 });
 
 export const portfolioResponseSchema = z.object({

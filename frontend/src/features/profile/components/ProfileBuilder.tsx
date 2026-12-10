@@ -6,11 +6,9 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { getProfileDict, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import {
-  useUpdateUserProfileMutation,
-  useUserProfileQuery,
-} from "../hooks/use-profile";
+import { useUpdateUserProfileMutation, useUserProfileQuery } from "../hooks/use-profile";
 import { profileFormSchema, type ProfileFormData } from "../schemas";
 import { CertificationsTab } from "./CertificationsTab";
 import { EducationsTab } from "./EducationsTab";
@@ -19,14 +17,6 @@ import { PersonalInfoTab } from "./PersonalInfoTab";
 import { SkillsTab } from "./SkillsTab";
 
 type TabId = "personal" | "experiences" | "educations" | "skills" | "certifications";
-
-const TABS: { id: TabId; label: string }[] = [
-  { id: "personal", label: "Thông tin cá nhân" },
-  { id: "experiences", label: "Kinh nghiệm" },
-  { id: "educations", label: "Học vấn" },
-  { id: "skills", label: "Kỹ năng" },
-  { id: "certifications", label: "Chứng chỉ" },
-];
 
 const EMPTY_FORM: ProfileFormData = {
   full_name: "",
@@ -45,12 +35,22 @@ const EMPTY_FORM: ProfileFormData = {
 };
 
 export function ProfileBuilder() {
+  const { locale, isVi } = useI18n();
+  const t = getProfileDict(locale);
   const profileQuery = useUserProfileQuery();
   const updateMutation = useUpdateUserProfileMutation();
 
   const [activeTab, setActiveTab] = useState<TabId>("personal");
   const [formData, setFormData] = useState<ProfileFormData>(EMPTY_FORM);
   const [validationError, setValidationError] = useState<string | null>(null);
+
+  const tabs: { id: TabId; label: string }[] = [
+    { id: "personal", label: t.tabs.personal },
+    { id: "experiences", label: t.tabs.experiences },
+    { id: "educations", label: t.tabs.educations },
+    { id: "skills", label: t.tabs.skills },
+    { id: "certifications", label: t.tabs.certifications },
+  ];
 
   useEffect(() => {
     if (profileQuery.data) {
@@ -64,9 +64,7 @@ export function ProfileBuilder() {
     setValidationError(null);
     const parsed = profileFormSchema.safeParse(formData);
     if (!parsed.success) {
-      setValidationError(
-        parsed.error.issues[0]?.message ?? "Vui lòng kiểm tra lại dữ liệu hồ sơ.",
-      );
+      setValidationError(parsed.error.issues[0]?.message ?? t.validationError);
       return;
     }
     await updateMutation.mutateAsync(parsed.data);
@@ -85,7 +83,9 @@ export function ProfileBuilder() {
   if (profileQuery.isError) {
     return (
       <Alert variant="error">
-        Không thể tải hồ sơ cá nhân. Vui lòng kiểm tra kết nối và tải lại trang.
+        {isVi
+          ? "Không thể tải hồ sơ cá nhân. Vui lòng kiểm tra kết nối và tải lại trang."
+          : "Unable to load career profile. Please check your connection and reload."}
       </Alert>
     );
   }
@@ -98,12 +98,8 @@ export function ProfileBuilder() {
         <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex-1 space-y-2">
             <div className="flex items-center justify-between text-sm">
-              <span className="font-semibold text-foreground">
-                Mức độ hoàn thiện hồ sơ
-              </span>
-              <span className="font-mono font-bold text-primary">
-                {completeness}%
-              </span>
+              <span className="font-semibold text-foreground">{t.completenessLabel}</span>
+              <span className="font-mono font-bold text-primary">{completeness}%</span>
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-surface-muted">
               <div
@@ -124,7 +120,7 @@ export function ProfileBuilder() {
             ) : (
               <Save className="mr-2 h-4 w-4" />
             )}
-            Lưu thay đổi
+            {updateMutation.isPending ? t.saving : t.saveCta}
           </Button>
         </CardContent>
       </Card>
@@ -132,7 +128,7 @@ export function ProfileBuilder() {
       {validationError ? <Alert variant="error">{validationError}</Alert> : null}
 
       <div className="flex gap-2 overflow-x-auto border-b border-border pb-2">
-        {TABS.map((tab) => (
+        {tabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
@@ -198,7 +194,7 @@ export function ProfileBuilder() {
           ) : (
             <Save className="mr-2 h-4 w-4" />
           )}
-          Lưu thay đổi
+          {updateMutation.isPending ? t.saving : t.saveCta}
         </Button>
       </div>
     </div>

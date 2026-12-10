@@ -3,6 +3,7 @@ import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import { Toaster } from "sonner";
 import { Providers } from "@/components/providers";
+import { getServerLocale } from "@/lib/i18n/server";
 import "./globals.css";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -18,24 +19,26 @@ const jetBrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "CareerOS AI — Nền tảng AI phát triển sự nghiệp IT & Engineering",
+  title: "CareerOS AI — AI Career Platform for IT & Engineering",
   description:
-    "Phân tích CV chuẩn ATS trong dưới 10 giây, xây dựng lộ trình 12 tháng, phân tích Skill Gap và xuất bản Portfolio Website + PDF + QR Code.",
+    "ATS Resume Analysis in under 10s, 12-Month Career Roadmap, Skill Gap Analysis, and Bilingual VI/EN Portfolio Website + PDF + QR Code.",
 };
 
 interface RootLayoutProps {
   children: ReactNode;
 }
 
-export default function RootLayout({ children }: RootLayoutProps) {
+export default async function RootLayout({ children }: RootLayoutProps) {
+  const initialLocale = await getServerLocale();
+
   return (
     <html
-      lang="vi"
+      lang={initialLocale}
       className={`${plusJakartaSans.variable} ${jetBrainsMono.variable}`}
       suppressHydrationWarning
     >
       <body className="min-h-screen font-sans">
-        <Providers>
+        <Providers initialLocale={initialLocale}>
           {children}
           <Toaster position="bottom-right" richColors closeButton duration={4000} />
         </Providers>

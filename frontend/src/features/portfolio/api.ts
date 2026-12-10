@@ -1,4 +1,5 @@
 import { apiRequest } from "@/lib/api-client";
+import type { Locale } from "@/lib/i18n";
 import {
   portfolioListSchema,
   portfolioResponseSchema,
@@ -19,12 +20,14 @@ export async function fetchUserPortfolios(): Promise<PortfolioItem[]> {
 export async function generatePortfolioRequest(input: {
   template: PortfolioTemplate;
   slug?: string;
+  language?: Locale;
 }): Promise<PortfolioItem> {
   const res = await apiRequest("/portfolio/generate", {
     method: "POST",
     body: {
       template: input.template,
       slug: input.slug && input.slug.trim() ? input.slug.trim() : undefined,
+      language: input.language ?? "vi",
     },
     schema: portfolioResponseSchema,
   });

@@ -6,14 +6,20 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { PROFICIENCY_OPTIONS, type SkillItem } from "../schemas";
+import { getProfileDict, useI18n } from "@/lib/i18n";
+import type { SkillItem } from "../schemas";
 
 interface SkillsTabProps {
   items: SkillItem[];
   onChange: (items: SkillItem[]) => void;
 }
 
+const LEVELS: SkillItem["proficiency"][] = ["beginner", "intermediate", "advanced", "expert"];
+
 export function SkillsTab({ items, onChange }: SkillsTabProps) {
+  const { locale } = useI18n();
+  const t = getProfileDict(locale).skills;
+
   const [skillName, setSkillName] = useState("");
   const [proficiency, setProficiency] = useState<SkillItem["proficiency"]>("intermediate");
   const [years, setYears] = useState("1");
@@ -21,9 +27,7 @@ export function SkillsTab({ items, onChange }: SkillsTabProps) {
   function handleAddSkill() {
     const cleaned = skillName.trim();
     if (!cleaned) return;
-    const exists = items.some(
-      (item) => item.name.trim().toLowerCase() === cleaned.toLowerCase(),
-    );
+    const exists = items.some((item) => item.name.trim().toLowerCase() === cleaned.toLowerCase());
     if (exists) {
       setSkillName("");
       return;
@@ -49,7 +53,7 @@ export function SkillsTab({ items, onChange }: SkillsTabProps) {
     <div className="space-y-6">
       <div className="grid gap-3 rounded-xl border border-border bg-surface-muted/50 p-4 md:grid-cols-12">
         <div className="space-y-1.5 md:col-span-5">
-          <Label htmlFor="skill-name-input">Tên kỹ năng</Label>
+          <Label htmlFor="skill-name-input">{t.name}</Label>
           <Input
             id="skill-name-input"
             value={skillName}
@@ -60,28 +64,26 @@ export function SkillsTab({ items, onChange }: SkillsTabProps) {
                 handleAddSkill();
               }
             }}
-            placeholder="VD: Linux, Python, AWS, Power BI, SCADA..."
+            placeholder={t.namePlaceholder}
           />
         </div>
         <div className="space-y-1.5 md:col-span-3">
-          <Label htmlFor="skill-level-select">Mức độ</Label>
+          <Label htmlFor="skill-level-select">{t.proficiency}</Label>
           <select
             id="skill-level-select"
             value={proficiency}
-            onChange={(e) =>
-              setProficiency(e.target.value as SkillItem["proficiency"])
-            }
+            onChange={(e) => setProficiency(e.target.value as SkillItem["proficiency"])}
             className="flex h-10 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground"
           >
-            {PROFICIENCY_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
+            {LEVELS.map((lvl) => (
+              <option key={lvl} value={lvl}>
+                {t.levels[lvl]}
               </option>
             ))}
           </select>
         </div>
         <div className="space-y-1.5 md:col-span-2">
-          <Label htmlFor="skill-years-input">Số năm</Label>
+          <Label htmlFor="skill-years-input">{t.years}</Label>
           <Input
             id="skill-years-input"
             type="number"
@@ -95,7 +97,7 @@ export function SkillsTab({ items, onChange }: SkillsTabProps) {
         <div className="flex items-end md:col-span-2">
           <Button type="button" onClick={handleAddSkill} className="w-full">
             <Plus className="mr-1 h-4 w-4" />
-            Thêm
+            {t.addBtn}
           </Button>
         </div>
       </div>
@@ -103,28 +105,22 @@ export function SkillsTab({ items, onChange }: SkillsTabProps) {
       {items.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border p-10 text-center">
           <Wrench className="h-10 w-10 text-text-muted" />
-          <h3 className="mt-3 text-base font-semibold">Chưa có kỹ năng nào</h3>
-          <p className="mt-1 text-sm text-text-secondary">
-            Thêm các kỹ năng kỹ thuật hiện có để AI phân tích Skill Gap chính xác.
-          </p>
+          <h3 className="mt-3 text-base font-semibold">{t.title}</h3>
+          <p className="mt-1 text-sm text-text-secondary">{t.empty}</p>
         </div>
       ) : (
         <div className="flex flex-wrap gap-2.5">
           {items.map((skill) => (
-            <Badge
-              key={skill.name}
-              variant="default"
-              className="gap-2 px-3 py-1.5 text-sm"
-            >
+            <Badge key={skill.name} variant="default" className="gap-2 px-3 py-1.5 text-sm">
               <span className="font-semibold">{skill.name}</span>
               <span className="font-mono text-xs opacity-80">
-                {skill.proficiency} · {skill.years_of_experience}y
+                {t.levels[skill.proficiency]} · {skill.years_of_experience}y
               </span>
               <button
                 type="button"
                 onClick={() => handleRemoveSkill(skill.name)}
                 className="rounded-full p-0.5 hover:bg-primary/20"
-                aria-label={`Xóa kỹ năng ${skill.name}`}
+                aria-label={`${t.remove} ${skill.name}`}
               >
                 <X className="h-3.5 w-3.5" />
               </button>

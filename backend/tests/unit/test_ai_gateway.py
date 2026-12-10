@@ -182,3 +182,96 @@ def test_bge_m3_deterministic_vector_and_all_5_user_class_benchmarks() -> None:
 
     classes = {item["user_class"] for item in ROLE_BENCHMARKS}
     assert classes == {"it_support", "ot_engineer", "data_analyst", "engineer", "it_manager"}
+
+
+async def test_gateway_unconfigured_primary_and_fallback_returns_clear_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "openai_api_key", "")
+    monkeypatch.setattr(settings, "anthropic_api_key", "")
+    monkeypatch.setattr(settings, "gemini_api_key", "")
+
+    gpt5 = StubProvider(
+        AIProviderName.OPENAI,
+        error=AIProviderError(AIProviderName.OPENAI, "PROVIDER_NOT_CONFIGURED", "no key"),
+    )
+    claude = StubProvider(
+        AIProviderName.ANTHROPIC,
+        error=AIProviderError(AIProviderName.ANTHROPIC, "PROVIDER_NOT_CONFIGURED", "no key"),
+    )
+    gateway = AIGatewayService(
+        providers={
+            AIProviderName.OPENAI: gpt5,
+            AIProviderName.ANTHROPIC: claude,
+            AIProviderName.GOOGLE: StubProvider(AIProviderName.GOOGLE),
+            AIProviderName.OLLAMA: StubProvider(AIProviderName.OLLAMA),
+        }
+    )
+
+    db = MagicMock()
+    db.add = MagicMock()
+    db.flush = AsyncMock()
+
+    with pytest.raises(AppException) as exc_info:
+        await gateway.execute(
+            db,
+            user_id=uuid.uuid4(),
+            feature=AIFeature.RESUME_ATS_ANALYSIS,
+            prompt_spec=_sample_spec(),
+            response_schema=SampleATSOutput,
+        )
+
+    assert exc_info.value.status_code == 503
+    assert exc_info.value.code == "AI_PROVIDER_NOT_CONFIGURED"
+
+
+async def test_gateway_single_gemini_key_serves_as_tertiary_fallback(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "openai_api_key", "")
+    monkeypatch.setattr(settings, "anthropic_api_key", "")
+    monkeypatch.setattr(settings, "gemini_api_key", "test-gemini-key")
+
+    gpt5 = StubProvider(
+        AIProviderName.OPENAI,
+        error=AIProviderError(AIProviderName.OPENAI, "PROVIDER_NOT_CONFIGURED", "no key"),
+    )
+    claude = StubProvider(
+        AIProviderName.ANTHROPIC,
+        error=AIProviderError(AIProviderName.ANTHROPIC, "PROVIDER_NOT_CONFIGURED", "no key"),
+    )
+    gemini = StubProvider(
+        AIProviderName.GOOGLE,
+        raw_text='{"ats_score": 81, "summary": "Fallback via Gemini."}',
+    )
+    gateway = AIGatewayService(
+        providers={
+            AIProviderName.OPENAI: gpt5,
+            AIProviderName.ANTHROPIC: claude,
+            AIProviderName.GOOGLE: gemini,
+            AIProviderName.OLLAMA: StubProvider(AIProviderName.OLLAMA),
+        }
+    )
+
+    db = MagicMock()
+    db.add = MagicMock()
+    db.flush = AsyncMock()
+
+    result = await gateway.execute(
+        db,
+        user_id=uuid.uuid4(),
+        feature=AIFeature.RESUME_ATS_ANALYSIS,
+        prompt_spec=_sample_spec(),
+        response_schema=SampleATSOutput,
+    )
+
+    assert gemini.calls == 1
+    assert result.fallback_used is True
+    assert result.provider == AIProviderName.GOOGLE
+    assert result.data.ats_score == 81

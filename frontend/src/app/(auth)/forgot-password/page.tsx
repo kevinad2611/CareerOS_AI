@@ -5,15 +5,12 @@ import { AuthSplitShell } from "@/features/auth/components/AuthSplitShell";
 import { ForgotPasswordForm } from "@/features/auth/components/ForgotPasswordForm";
 
 export const metadata: Metadata = {
-  title: "Khôi phục mật khẩu | CareerOS AI",
+  title: "Reset Password | CareerOS AI",
 };
 
 export default function ForgotPasswordPage() {
   return (
-    <AuthSplitShell
-      title="Khôi phục mật khẩu"
-      subtitle="Nhập email đăng ký để nhận liên kết đặt lại mật khẩu an toàn."
-    >
+    <AuthSplitShell pageKey="forgot">
       <Suspense fallback={<Skeleton className="h-44 w-full" />}>
         <ForgotPasswordForm />
       </Suspense>

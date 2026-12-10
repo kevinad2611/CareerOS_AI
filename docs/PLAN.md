@@ -111,8 +111,8 @@
   - *Verify:* `tsc`, `lint` pass; chạy end-to-end kịch bản **UAT-02**.
 
 - [x] **P4.6 — Backend SF-05 Portfolio Generator, PDF & QR Code (FR-019..FR-021)**
-  - *Deliverable:* `POST /api/v1/portfolio/generate` (`Claude` qua AI Gateway, hỗ trợ 4 templates: `it_professional`, `data_analyst`, `engineer`, `manager`), `GET /api/v1/portfolio`, `GET /api/v1/portfolio/public/{slug}` (Public); Celery task sinh **PDF Portfolio** (WeasyPrint hỗ trợ tiếng Việt) và **QR Code** lưu lên Cloudflare R2.
-  - *Verify:* Integration test tạo đủ 4 templates, kiểm tra file PDF tải mở được không lỗi font, QR Code giải mã đúng Public URL.
+  - *Deliverable:* `POST /api/v1/portfolio/generate` (`Claude` qua AI Gateway + fallback, hỗ trợ 4 templates: `it_professional`, `data_analyst`, `engineer`, `manager` và tùy chọn `language: "vi" | "en"`), `GET /api/v1/portfolio`, `GET /api/v1/portfolio/public/{slug}` (Public); sinh **PDF Portfolio A4** (`fpdf2` với font Unicode TTF hỗ trợ đầy đủ dấu tiếng Việt & tiêu đề mục VI/EN) và **QR Code** (`qrcode`) lưu lên Cloudflare R2 (hoặc `.local_storage/` ở dev).
+  - *Verify:* Integration test tạo đủ 4 templates, kiểm tra file PDF tải mở được không lỗi font cho cả VI & EN, QR Code giải mã đúng Public URL.
 
 - [x] **P4.7 — Frontend SF-05 Portfolio Builder (`/portfolio`) & Public Website (`/p/[slug]`)**
   - *Deliverable:* Màn hình chọn 4 Template, cấu hình slug, Live Preview Desktop/Mobile, nút Copy Public URL, Download PDF, Dialog QR Code + Download PNG; xây dựng trang Public SSR `/p/[slug]` cho cả 4 template.
@@ -159,3 +159,36 @@
 - [x] **P6.5 — Backup, Rollback & Disaster Recovery Drill (RPO 24h / RTO 4h)**
   - *Deliverable:* Kích hoạt cronjob `infra/scripts/backup_db.sh` (backup PostgreSQL hàng ngày mã hóa lên R2, retention 7 ngày), bật R2 Bucket Versioning, chạy diễn tập thực tế `restore_db.sh` trên instance staging và kiểm thử rollback Docker image + `alembic downgrade`.
   - *Verify:* Khôi phục thành công DB từ bản backup R2 trong thời gian thực tế **< 4 giờ (RTO)**, dữ liệu toàn vẹn khớp điểm backup gần nhất (**RPO ≤ 24h**).
+
+---
+
+## Phase 7: Local Cloud-Dev Stabilization & Live Smoke Testing (Cách B — Supabase Cloud)
+*Mục tiêu: Vận hành và kiểm thử thực tế hệ thống trên máy local Windows không cài Docker (dùng Supabase Cloud Free Tier cho PostgreSQL + Auth) và hoàn thiện độ ổn định trước khi chuyển sang UAT.*
+
+- [x] **P7.1 — GitHub Sync & Local Dev Bootstrap**
+  - *Deliverable:* Đẩy toàn bộ mã nguồn MVP 1.0 (Phases 1–6) lên repository `https://github.com/kevinad2611/CareerOS_AI.git` (commit `51f5f95`), thiết lập Python venv (`backend/.venv`), Node dependencies (`frontend/node_modules`) và file cấu hình `.env`, `backend/.env`, `frontend/.env.local` (được gitignore).
+  - *Verify:* Backend (`uvicorn` cổng `8000`) và Frontend (`next dev` cổng `3000`) khởi chạy ổn định; `/api/v1/health` trả về `200 OK`.
+
+- [x] **P7.2 — Supabase Cloud Database Schema, RLS & ES256 JWKS Auth**
+  - *Deliverable:* Triển khai toàn bộ 16 bảng nghiệp vụ + bảng `alembic_version` (stamped `007_audit`) lên Supabase project `CareerOS_AI` (`ap-southeast-1`), bật Row Level Security (RLS) trên toàn bộ 17 bảng `public`, nâng cấp `backend/app/core/security.py` và `backend/pyproject.toml` (`pyjwt[crypto]`) hỗ trợ xác thực JWT **ES256 JWKS** của Supabase (kèm fallback HS256 cho dev/test).
+  - *Verify:* Supabase Security Advisor trả về `0` lỗi bảo mật; đăng ký (`POST /api/v1/auth/register`) và đăng nhập (`POST /api/v1/auth/login`) tạo bản ghi thực tế trong bảng `public.users` + `public.user_profiles` thành công.
+
+- [x] **P7.3 — Cloud `DATABASE_URL` Normalization, IPv4 Session Pooler & CORS-Safe DB Error Handling**
+  - *Deliverable:* Chuẩn hóa `DATABASE_URL` cho `asyncpg` + TLS SSL trong `backend/app/core/database.py`, cấu hình Supabase IPv4 Session Pooler (tránh lỗi IPv6-only của direct host trên mạng local), escape ký tự `%` -> `%%` cho `ConfigParser` trong `backend/alembic/env.py`, và bổ sung handler `SQLAlchemyError`/`OSError` -> HTTP `503 DATABASE_UNAVAILABLE` (nằm trong CORS middleware) tại `backend/app/core/exceptions.py`.
+  - *Verify:* `alembic current` hiển thị `007_audit (head)`; lỗi kết nối DB trả về JSON chuẩn kèm CORS header thay vì lỗi mạng trình duyệt không rõ nguyên nhân.
+
+- [x] **P7.4 — Dev-Safe Storage Fallback (`R2StorageClient`), Rate Limiter & Resume Upload UX Fix**
+  - *Deliverable:* Bổ sung fallback lưu tệp cục bộ `backend/.local_storage/` (gitignored, mount `/api/v1/local-assets` chỉ khi `APP_ENV=development`) trong `backend/app/core/storage.py` và `backend/app/main.py` khi chưa cấu hình Cloudflare R2; hỗ trợ Upstash Redis TLS và bỏ qua an toàn khi Redis offline ở dev trong `backend/app/core/rate_limit.py`; bọc `try/catch` cho `uploadMutation.mutateAsync` tại `frontend/src/features/resume/components/ResumeAnalyzerWorkspace.tsx` để loại bỏ cảnh báo unhandled rejection (`1 Issue`) trên Next.js dev overlay.
+  - *Verify:* `ruff check .`, `pytest -q`, `npx tsc --noEmit`, `npm run lint` xanh 100%; tải lên CV PDF/DOCX tại `http://localhost:3000/resume` hoạt động mượt không cần R2 ở môi trường dev.
+
+- [x] **P7.5 — AI Provider Keys, Gemini Model Upgrade & Dashboard Live Data Sync**
+  - *Deliverable:* Nâng cấp `AIGatewayService` tự động fallback sang bất kỳ provider AI nào đã cấu hình key (`GEMINI_API_KEY` / `OPENAI_API_KEY` / `ANTHROPIC_API_KEY`) kèm mã lỗi tường minh `AI_PROVIDER_NOT_CONFIGURED`; cập nhật `GEMINI_MODEL_PRIMARY=gemini-3.5-flash-lite`; nối đủ 5 query dữ liệu thật cho Dashboard (`CareerDashboard`, `DashboardKpiGrid`, `DashboardActivityPanels`) và tự động invalidate `subscription-status` sau mỗi lượt AI.
+  - *Verify:* Live test Gemini trả JSON hợp lệ trong `1.83s`; Dashboard hiển thị đồng nhất ATS Score, AI Quota (`Đã dùng X/5`), Career Roadmap, Portfolio Status và Quick Start Checklist.
+
+- [x] **P7.6 — Full Bilingual Support (Tiếng Việt / English) across UI, CV Analysis, Career Coach & Portfolio/PDF**
+  - *Deliverable:* Xây dựng hệ thống i18n chuẩn TypeScript Strict đồng bộ SSR/CSR (`careeros_locale` cookie + `I18nProvider` + `LanguageSwitcher` trên Landing, Auth, Workspace, Public `/p/[slug]`); bổ sung `OutputLanguage (vi|en)` cho Backend (`resume/analyze`, `career/roadmap`, `career/skill-gap`, `portfolio/generate`, `pdf_qr.py`) và bộ chọn `OutputLanguageSelector` độc lập ngay trên form phân tích CV, Career Coach và tạo Portfolio Website + PDF A4.
+  - *Verify:* `ruff check .`, `pytest -q`, `npx tsc --noEmit`, `npm run lint`, `npm run build` xanh 100%; chuyển đổi VI ↔ EN tức thì trên toàn bộ 15 routes và xuất được nội dung AI & PDF theo đúng ngôn ngữ đã chọn.
+
+- [x] **P7.7 — Documentation Sync (`PRD`, `UI_UX_SPEC`, `ARCHITECTURE`, `UAT_AND_DR_RUNBOOK`, `PLAN`)**
+  - *Deliverable:* Rà soát và đồng bộ 100% 5 tài liệu kỹ thuật trong `docs/` khớp hoàn toàn với mã nguồn hiện tại: song ngữ VI/EN (UI + CV/Career/Portfolio/PDF), Dashboard live data & quota sync, AI Gateway tertiary fallback (`gemini-3.5-flash-lite`), Supabase Cloud ES256 JWKS + RLS + IPv4 Session Pooler, `fpdf2` Unicode PDF, dev-only `.local_storage/` fallback và kết quả nghiệm thu `54/54 pytest` + `15/15` routes build.
+  - *Verify:* Không còn sai lệch giữa tài liệu và mã nguồn thực tế (`git diff --stat docs/`).

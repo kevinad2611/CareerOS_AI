@@ -2,32 +2,29 @@ import { Award, Briefcase, FileDown, Globe, MapPin } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { getPortfolioDict, type Locale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { PortfolioContent, PortfolioTemplate, PublicPortfolio } from "../schemas";
 
 const TEMPLATE_STYLES: Record<
   PortfolioTemplate,
-  { headerBg: string; accentText: string; badgeLabel: string }
+  { headerBg: string; accentText: string }
 > = {
   it_professional: {
     headerBg: "bg-gradient-to-r from-blue-700 to-slate-900 text-white",
     accentText: "text-blue-600",
-    badgeLabel: "IT Professional",
   },
   data_analyst: {
     headerBg: "bg-gradient-to-r from-emerald-700 to-teal-900 text-white",
     accentText: "text-emerald-600",
-    badgeLabel: "Data Analyst",
   },
   engineer: {
     headerBg: "bg-gradient-to-r from-indigo-700 to-slate-900 text-white",
     accentText: "text-indigo-600",
-    badgeLabel: "Engineering Portfolio",
   },
   manager: {
     headerBg: "bg-gradient-to-r from-slate-900 to-zinc-800 text-white",
     accentText: "text-slate-900",
-    badgeLabel: "IT Leadership",
   },
 };
 
@@ -38,6 +35,7 @@ interface PortfolioRendererProps {
   githubUrl?: string | null;
   template: PortfolioTemplate;
   content: PortfolioContent;
+  language?: Locale;
   pdfUrl?: string | null;
   experiences?: PublicPortfolio["experiences"];
   certifications?: PublicPortfolio["certifications"];
@@ -50,11 +48,16 @@ export function PortfolioRenderer({
   githubUrl,
   template,
   content,
+  language,
   pdfUrl,
   experiences = [],
   certifications = [],
 }: PortfolioRendererProps) {
+  const effectiveLang: Locale = language ?? content.language ?? "vi";
+  const dict = getPortfolioDict(effectiveLang);
+  const labels = dict.renderer;
   const theme = TEMPLATE_STYLES[template];
+  const badgeLabel = dict.templates[template].badge;
 
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-surface shadow-sm">
@@ -62,7 +65,7 @@ export function PortfolioRenderer({
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-2">
             <span className="inline-block rounded-full bg-white/15 px-3 py-0.5 text-xs font-medium">
-              {theme.badgeLabel}
+              {badgeLabel}
             </span>
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{fullName}</h1>
             <p className="text-base font-medium text-white/90">{content.hero_title}</p>
@@ -80,12 +83,17 @@ export function PortfolioRenderer({
               <Button size="sm" variant="secondary" asChild>
                 <a href={pdfUrl} target="_blank" rel="noreferrer">
                   <FileDown className="mr-1.5 h-4 w-4" />
-                  PDF Portfolio
+                  {labels.pdfPortfolio}
                 </a>
               </Button>
             ) : null}
             {linkedinUrl ? (
-              <Button size="sm" variant="outline" className="border-white/30 bg-white/10 text-white hover:bg-white/20" asChild>
+              <Button
+                size="sm"
+                variant="outline"
+                className="border-white/30 bg-white/10 text-white hover:bg-white/20"
+                asChild
+              >
                 <a href={linkedinUrl} target="_blank" rel="noreferrer">
                   <Globe className="mr-1.5 h-3.5 w-3.5" />
                   LinkedIn
@@ -93,7 +101,12 @@ export function PortfolioRenderer({
               </Button>
             ) : null}
             {githubUrl ? (
-              <Button size="sm" variant="outline" className="border-white/30 bg-white/10 text-white hover:bg-white/20" asChild>
+              <Button
+                size="sm"
+                variant="outline"
+                className="border-white/30 bg-white/10 text-white hover:bg-white/20"
+                asChild
+              >
                 <a href={githubUrl} target="_blank" rel="noreferrer">
                   GitHub
                 </a>
@@ -114,12 +127,12 @@ export function PortfolioRenderer({
 
       <div className="space-y-8 p-6 sm:p-10">
         <section className="space-y-2">
-          <h2 className="text-lg font-bold text-foreground">Giới thiệu</h2>
+          <h2 className="text-lg font-bold text-foreground">{labels.about}</h2>
           <p className="text-sm leading-relaxed text-text-secondary">{content.about}</p>
         </section>
 
         <section className="space-y-3">
-          <h2 className="text-lg font-bold text-foreground">Kỹ năng cốt lõi</h2>
+          <h2 className="text-lg font-bold text-foreground">{labels.coreSkills}</h2>
           <div className="flex flex-wrap gap-2">
             {content.core_skills.map((skill) => (
               <Badge key={skill} variant="default" className="px-3 py-1 text-xs">
@@ -130,7 +143,7 @@ export function PortfolioRenderer({
         </section>
 
         <section className="space-y-3">
-          <h2 className="text-lg font-bold text-foreground">Dự án &amp; Thành tựu nổi bật</h2>
+          <h2 className="text-lg font-bold text-foreground">{labels.projects}</h2>
           <div className="grid gap-4 md:grid-cols-2">
             {content.projects.map((proj) => (
               <Card key={proj.name}>
@@ -141,7 +154,8 @@ export function PortfolioRenderer({
                 <CardContent className="space-y-2.5 text-sm">
                   <p className="text-text-secondary">{proj.summary}</p>
                   <p className="text-xs font-medium text-foreground">
-                    Impact: <span className="font-normal text-text-secondary">{proj.impact}</span>
+                    {labels.impact}:{" "}
+                    <span className="font-normal text-text-secondary">{proj.impact}</span>
                   </p>
                   <div className="flex flex-wrap gap-1.5 pt-1">
                     {proj.technologies.map((tech) => (
@@ -160,7 +174,7 @@ export function PortfolioRenderer({
           <section className="space-y-3">
             <h2 className="flex items-center gap-2 text-lg font-bold text-foreground">
               <Briefcase className="h-5 w-5 text-primary" />
-              Kinh nghiệm làm việc
+              {labels.experiences}
             </h2>
             <div className="space-y-3">
               {experiences.map((exp, idx) => (
@@ -170,7 +184,7 @@ export function PortfolioRenderer({
                       {exp.position} · {exp.company}
                     </h3>
                     <span className="font-mono text-xs text-text-muted">
-                      {exp.start_date} – {exp.is_current ? "Hiện tại" : (exp.end_date ?? "")}
+                      {exp.start_date} – {exp.is_current ? labels.present : (exp.end_date ?? "")}
                     </span>
                   </div>
                   {exp.description ? (
@@ -186,7 +200,7 @@ export function PortfolioRenderer({
           <section className="space-y-3">
             <h2 className="flex items-center gap-2 text-lg font-bold text-foreground">
               <Award className="h-5 w-5 text-primary" />
-              Chứng chỉ chuyên môn
+              {labels.certifications}
             </h2>
             <div className="grid gap-3 sm:grid-cols-2">
               {certifications.map((cert, idx) => (

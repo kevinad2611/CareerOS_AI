@@ -3,6 +3,7 @@
 import { CheckSquare, Square } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { getCareerDict, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { CareerRoadmap } from "../schemas";
 
@@ -12,18 +13,21 @@ interface RoadmapTimelineTabProps {
   onToggleMilestone: (index: number, completed: boolean) => void;
 }
 
-const QUARTERS = [
-  { id: "Q1", label: "Q1 · Tháng 1 – 3" },
-  { id: "Q2", label: "Q2 · Tháng 4 – 6" },
-  { id: "Q3", label: "Q3 · Tháng 7 – 9" },
-  { id: "Q4", label: "Q4 · Tháng 10 – 12" },
-] as const;
-
 export function RoadmapTimelineTab({
   roadmap,
   isToggling,
   onToggleMilestone,
 }: RoadmapTimelineTabProps) {
+  const { locale, isVi } = useI18n();
+  const t = getCareerDict(locale).roadmapTab;
+
+  const quarters = [
+    { id: "Q1", label: isVi ? "Q1 · Tháng 1 – 3" : "Q1 · Months 1 – 3" },
+    { id: "Q2", label: isVi ? "Q2 · Tháng 4 – 6" : "Q2 · Months 4 – 6" },
+    { id: "Q3", label: isVi ? "Q3 · Tháng 7 – 9" : "Q3 · Months 7 – 9" },
+    { id: "Q4", label: isVi ? "Q4 · Tháng 10 – 12" : "Q4 · Months 10 – 12" },
+  ] as const;
+
   const completedCount = roadmap.roadmap.filter((m) => m.completed).length;
   const totalCount = roadmap.roadmap.length;
   const progressPct = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
@@ -38,24 +42,23 @@ export function RoadmapTimelineTab({
                 {roadmap.current_role} → {roadmap.target_role}
               </p>
               <p className="text-xs text-text-secondary">
-                {totalCount} hành động cụ thể trong 12 tháng · Model: {roadmap.model_used}
+                {isVi
+                  ? `${totalCount} hành động cụ thể trong 12 tháng · Model: ${roadmap.model_used}`
+                  : `${totalCount} concrete actions across 12 months · Model: ${roadmap.model_used}`}
               </p>
             </div>
             <Badge variant="default" className="font-mono">
-              {completedCount}/{totalCount} hoàn thành ({progressPct}%)
+              {t.progressLabel(completedCount, totalCount)} ({progressPct}%)
             </Badge>
           </div>
           <div className="h-2 w-full overflow-hidden rounded-full bg-surface-muted">
-            <div
-              className="h-full rounded-full bg-primary transition-all"
-              style={{ width: `${progressPct}%` }}
-            />
+            <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${progressPct}%` }} />
           </div>
         </CardContent>
       </Card>
 
       <div className="grid gap-5 lg:grid-cols-2">
-        {QUARTERS.map((quarter) => {
+        {quarters.map((quarter) => {
           const items = roadmap.roadmap
             .map((item, idx) => ({ item, idx }))
             .filter(({ item }) => item.quarter === quarter.id);
@@ -71,9 +74,7 @@ export function RoadmapTimelineTab({
                     key={`${quarter.id}-${item.month}-${idx}`}
                     className={cn(
                       "rounded-lg border p-3.5 transition-colors",
-                      item.completed
-                        ? "border-success/30 bg-success/5"
-                        : "border-border bg-surface",
+                      item.completed ? "border-success/30 bg-success/5" : "border-border bg-surface",
                     )}
                   >
                     <div className="flex items-start gap-3">
@@ -82,7 +83,7 @@ export function RoadmapTimelineTab({
                         disabled={isToggling}
                         onClick={() => onToggleMilestone(idx, !item.completed)}
                         className="mt-0.5 text-primary hover:opacity-80 disabled:opacity-50"
-                        aria-label={`Đánh dấu hoàn thành tháng ${item.month}`}
+                        aria-label={`${t.markDone} ${t.monthLabel(item.month)}`}
                       >
                         {item.completed ? (
                           <CheckSquare className="h-5 w-5 text-success" />
@@ -93,7 +94,7 @@ export function RoadmapTimelineTab({
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex items-center gap-2">
                           <Badge variant="outline" className="font-mono text-[11px]">
-                            Tháng {item.month}
+                            {t.monthLabel(item.month)}
                           </Badge>
                           <h4
                             className={cn(
@@ -104,14 +105,10 @@ export function RoadmapTimelineTab({
                             {item.title}
                           </h4>
                         </div>
-                        <p className="text-xs leading-relaxed text-text-secondary">
-                          {item.action}
-                        </p>
+                        <p className="text-xs leading-relaxed text-text-secondary">{item.action}</p>
                         <p className="text-xs font-medium text-foreground">
-                          Deliverable:{" "}
-                          <span className="font-normal text-text-secondary">
-                            {item.deliverable}
-                          </span>
+                          {t.deliverableLabel}{" "}
+                          <span className="font-normal text-text-secondary">{item.deliverable}</span>
                         </p>
                       </div>
                     </div>

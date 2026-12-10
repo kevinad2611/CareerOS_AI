@@ -9,6 +9,7 @@ from httpx import AsyncClient
 
 from app.core.config import get_settings
 from app.core.database import get_db
+from app.core.i18n import OutputLanguage
 from app.main import app
 from app.modules.ai_gateway.providers.base import BaseAIProvider
 from app.modules.ai_gateway.schemas import AIProviderName, ProviderCallResult
@@ -117,16 +118,18 @@ def reset_overrides():
 
 def test_fr020_and_fr021_pdf_and_qr_bytes_are_valid() -> None:
     content = PortfolioContentLLMOutput.model_validate(_sample_portfolio_content())
-    pdf_bytes = generate_portfolio_pdf(
-        full_name="Nguyễn Văn A",
-        template="engineer",
-        content=content,
-        portfolio_url="https://careeros.ai/p/nguyen-van-a",
-        experiences=[],
-        certifications=[],
-    )
-    assert pdf_bytes.startswith(b"%PDF-")
-    assert len(pdf_bytes) > 500
+    for lang in (OutputLanguage.VI, OutputLanguage.EN):
+        pdf_bytes = generate_portfolio_pdf(
+            full_name="Nguyễn Văn A",
+            template="engineer",
+            content=content,
+            portfolio_url="https://careeros.ai/p/nguyen-van-a",
+            experiences=[],
+            certifications=[],
+            language=lang,
+        )
+        assert pdf_bytes.startswith(b"%PDF-")
+        assert len(pdf_bytes) > 500
 
     qr_bytes = generate_qr_code_png("https://careeros.ai/p/nguyen-van-a")
     assert qr_bytes.startswith(b"\x89PNG\r\n\x1a\n")
@@ -184,12 +187,17 @@ async def test_fr019_generate_all_4_templates_returns_urls(
         resp = await client.post(
             "/api/v1/portfolio/generate",
             headers={"Authorization": f"Bearer {token}"},
-            json={"template": template, "slug": f"nguyen-van-a-{template.replace('_', '-')}"},
+            json={
+                "template": template,
+                "slug": f"nguyen-van-a-{template.replace('_', '-')}",
+                "language": "en",
+            },
         )
 
     assert resp.status_code == 201
     data = resp.json()["data"]
     assert data["template"] == template
+    assert data["content"]["language"] == "en"
     assert "/p/nguyen-van-a-" in data["portfolio_url"]
     assert data["pdf_url"].endswith(".pdf")
     assert data["qr_url"].endswith(".png")

@@ -3,6 +3,7 @@
 import { Award } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { getCareerDict, useI18n } from "@/lib/i18n";
 import type { CertificationSuggestion } from "../schemas";
 
 interface CertificationsTabProps {
@@ -10,12 +11,11 @@ interface CertificationsTabProps {
 }
 
 export function CertificationsTab({ certifications }: CertificationsTabProps) {
+  const { locale } = useI18n();
+  const t = getCareerDict(locale).certsTab;
+
   if (certifications.length === 0) {
-    return (
-      <p className="text-sm text-text-secondary">
-        Chưa có đề xuất chứng chỉ nào. Hãy khởi tạo Career Roadmap hoặc Skill Gap trước.
-      </p>
-    );
+    return <p className="text-sm text-text-secondary">{t.emptyDesc}</p>;
   }
 
   return (
@@ -39,7 +39,9 @@ export function CertificationsTab({ certifications }: CertificationsTabProps) {
               </div>
             </div>
             <CardTitle className="text-base">{cert.name}</CardTitle>
-            <p className="text-xs font-medium text-text-secondary">{cert.issuer}</p>
+            <p className="text-xs font-medium text-text-secondary">
+              {t.issuer} {cert.issuer}
+            </p>
           </CardHeader>
           <CardContent>
             <p className="text-xs leading-relaxed text-text-secondary">{cert.reason}</p>

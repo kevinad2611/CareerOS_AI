@@ -3,6 +3,7 @@
 import { AlertTriangle, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { getCommonDict, useI18n } from "@/lib/i18n";
 
 interface QuotaBannerProps {
   plan: string;
@@ -11,6 +12,9 @@ interface QuotaBannerProps {
 }
 
 export function QuotaBanner({ plan, remaining, limit }: QuotaBannerProps) {
+  const { locale } = useI18n();
+  const t = getCommonDict(locale).quotaBanner;
+
   if (plan === "premium" || remaining === null || limit === null || remaining > 1) {
     return null;
   }
@@ -36,19 +40,15 @@ export function QuotaBanner({ plan, remaining, limit }: QuotaBannerProps) {
         />
         <div className="text-sm">
           <p className="font-semibold text-foreground">
-            {isExhausted
-              ? `Bạn đã sử dụng hết ${limit}/${limit} lượt AI miễn phí trong tháng`
-              : `Cảnh báo: Bạn chỉ còn ${remaining}/${limit} lượt AI miễn phí trong tháng này`}
+            {isExhausted ? t.exhaustedTitle(limit) : t.lowTitle(remaining, limit)}
           </p>
-          <p className="text-text-secondary">
-            Nâng cấp gói Premium 99.000 VNĐ/tháng qua VNPay hoặc MoMo để dùng AI không giới hạn.
-          </p>
+          <p className="text-text-secondary">{t.subtitle}</p>
         </div>
       </div>
       <Button size="sm" asChild>
         <Link href="/billing">
           <Sparkles className="mr-1.5 h-4 w-4" />
-          Nâng cấp Premium
+          {t.upgradeCta}
         </Link>
       </Button>
     </div>

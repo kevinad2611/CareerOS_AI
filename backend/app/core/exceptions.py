@@ -1,3 +1,4 @@
+import logging
 from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid4
@@ -5,6 +6,9 @@ from uuid import uuid4
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
+
+logger = logging.getLogger(__name__)
 
 
 class AppException(Exception):
@@ -69,6 +73,25 @@ def register_exception_handlers(app: FastAPI) -> None:
                     "code": "VALIDATION_ERROR",
                     "message": "Request payload validation failed.",
                     "details": details,
+                },
+                "request_id": _get_request_id(request),
+            },
+        )
+
+    @app.exception_handler(SQLAlchemyError)
+    @app.exception_handler(OSError)
+    async def database_unavailable_handler(request: Request, exc: Exception) -> JSONResponse:
+        logger.error("Database connection or query error: %s", exc)
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={
+                "error": {
+                    "code": "DATABASE_UNAVAILABLE",
+                    "message": (
+                        "Không thể kết nối cơ sở dữ liệu PostgreSQL. "
+                        "Vui lòng kiểm tra DATABASE_URL trong backend/.env."
+                    ),
+                    "details": [],
                 },
                 "request_id": _get_request_id(request),
             },

@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import AppException
+from app.core.i18n import build_language_constraint
 from app.modules.ai_gateway.embeddings import RoleBenchmarkStore
 from app.modules.ai_gateway.schemas import AIFeature, PromptSpec
 from app.modules.ai_gateway.seed_benchmarks import ROLE_BENCHMARKS
@@ -87,6 +88,7 @@ class CareerService:
                 "user_class": user.user_class,
                 "current_role": payload.current_role,
                 "target_role": payload.target_role,
+                "output_language": payload.language.value,
                 "current_skills": current_skills,
                 "existing_certifications": [c.name for c in profile.certifications],
                 "industry_benchmarks": benchmarks,
@@ -100,6 +102,10 @@ class CareerService:
                 "Every milestone must include a concrete hands-on deliverable (lab, repo, doc).",
                 "Do not suggest certifications the candidate already holds in CONTEXT.",
                 "Align Q1=months 1-3, Q2=months 4-6, Q3=months 7-9, Q4=months 10-12.",
+                build_language_constraint(
+                    payload.language,
+                    domain="career roadmap (title, action, deliverable, certification reason)",
+                ),
             ],
             output_schema=CareerRoadmapLLMOutput.model_json_schema(),
             validation=[
@@ -181,6 +187,7 @@ class CareerService:
                 "user_class": user.user_class,
                 "current_role": payload.current_role,
                 "target_role": payload.target_role,
+                "output_language": payload.language.value,
                 "candidate_skills": merged_skills,
                 "role_benchmarks": benchmarks,
             },
@@ -193,6 +200,10 @@ class CareerService:
             constraints=[
                 "Ground missing_skills in role_benchmarks and real-world target_role expectations.",
                 "Never classify a skill in candidate_skills as current_level='none'.",
+                build_language_constraint(
+                    payload.language,
+                    domain="skill gap analysis (recommended_action, certification reason)",
+                ),
             ],
             output_schema=SkillGapLLMOutput.model_json_schema(),
             validation=[

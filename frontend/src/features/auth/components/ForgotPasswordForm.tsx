@@ -9,10 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ApiClientError } from "@/lib/api-client";
-import {
-  useForgotPasswordMutation,
-  useResetPasswordMutation,
-} from "../hooks/use-auth";
+import { getAuthDict, useI18n } from "@/lib/i18n";
+import { useForgotPasswordMutation, useResetPasswordMutation } from "../hooks/use-auth";
 import { forgotPasswordSchema, resetPasswordSchema } from "../schemas";
 import { PasswordStrengthBar } from "./PasswordStrengthBar";
 
@@ -20,6 +18,8 @@ export function ForgotPasswordForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const recoveryToken = searchParams.get("access_token") ?? searchParams.get("token");
+  const { locale, isVi } = useI18n();
+  const t = getAuthDict(locale).forgot;
 
   const forgotMutation = useForgotPasswordMutation();
   const resetMutation = useResetPasswordMutation();
@@ -37,7 +37,7 @@ export function ForgotPasswordForm() {
 
     const parsed = forgotPasswordSchema.safeParse({ email });
     if (!parsed.success) {
-      setErrorMessage(parsed.error.issues[0]?.message ?? "Email không hợp lệ.");
+      setErrorMessage(isVi ? "Email không hợp lệ." : "Please enter a valid email address.");
       return;
     }
 
@@ -45,9 +45,7 @@ export function ForgotPasswordForm() {
       const res = await forgotMutation.mutateAsync(parsed.data);
       setSuccessMessage(res.message);
     } catch (error) {
-      setErrorMessage(
-        error instanceof ApiClientError ? error.message : "Không thể gửi yêu cầu.",
-      );
+      setErrorMessage(error instanceof ApiClientError ? error.message : t.failedError);
     }
   }
 
@@ -62,7 +60,9 @@ export function ForgotPasswordForm() {
       confirm_password: confirmPassword,
     });
     if (!parsed.success) {
-      setErrorMessage(parsed.error.issues[0]?.message ?? "Mật khẩu mới không hợp lệ.");
+      setErrorMessage(
+        isVi ? "Mật khẩu mới không hợp lệ hoặc không khớp." : "New password is invalid or does not match.",
+      );
       return;
     }
 
@@ -74,9 +74,7 @@ export function ForgotPasswordForm() {
       setSuccessMessage(res.message);
       router.push("/login");
     } catch (error) {
-      setErrorMessage(
-        error instanceof ApiClientError ? error.message : "Không thể đặt lại mật khẩu.",
-      );
+      setErrorMessage(error instanceof ApiClientError ? error.message : t.failedError);
     }
   }
 
@@ -87,26 +85,28 @@ export function ForgotPasswordForm() {
         {successMessage ? <Alert variant="success">{successMessage}</Alert> : null}
 
         <div className="space-y-1.5">
-          <Label htmlFor="reset-new-password">Mật khẩu mới</Label>
+          <Label htmlFor="reset-new-password">{isVi ? "Mật khẩu mới" : "New Password"}</Label>
           <Input
             id="reset-new-password"
             type="password"
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
-            placeholder="Nhập mật khẩu mới"
+            placeholder="••••••••"
             required
           />
           <PasswordStrengthBar password={newPassword} />
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="reset-confirm-password">Xác nhận mật khẩu mới</Label>
+          <Label htmlFor="reset-confirm-password">
+            {isVi ? "Xác nhận mật khẩu mới" : "Confirm New Password"}
+          </Label>
           <Input
             id="reset-confirm-password"
             type="password"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
-            placeholder="Nhập lại mật khẩu mới"
+            placeholder="••••••••"
             required
           />
         </div>
@@ -115,10 +115,12 @@ export function ForgotPasswordForm() {
           {resetMutation.isPending ? (
             <>
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              Đang cập nhật mật khẩu...
+              {isVi ? "Đang cập nhật mật khẩu..." : "Updating password..."}
             </>
-          ) : (
+          ) : isVi ? (
             "Đặt lại mật khẩu"
+          ) : (
+            "Reset Password"
           )}
         </Button>
       </form>
@@ -131,12 +133,12 @@ export function ForgotPasswordForm() {
       {successMessage ? <Alert variant="success">{successMessage}</Alert> : null}
 
       <div className="space-y-1.5">
-        <Label htmlFor="forgot-email">Email tài khoản</Label>
+        <Label htmlFor="forgot-email">{t.emailLabel}</Label>
         <Input
           id="forgot-email"
           type="email"
           autoComplete="email"
-          placeholder="ban@congty.com"
+          placeholder="name@company.com"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
@@ -147,17 +149,16 @@ export function ForgotPasswordForm() {
         {forgotMutation.isPending ? (
           <>
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            Đang gửi liên kết...
+            {t.submitting}
           </>
         ) : (
-          "Gửi liên kết đặt lại mật khẩu"
+          t.submit
         )}
       </Button>
 
       <p className="text-center text-sm text-text-secondary">
-        Nhớ mật khẩu rồi?{" "}
         <Link href="/login" className="font-medium text-primary hover:underline">
-          Đăng nhập
+          {t.backLogin}
         </Link>
       </p>
     </form>

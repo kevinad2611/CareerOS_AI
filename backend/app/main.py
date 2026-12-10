@@ -4,10 +4,12 @@ from uuid import uuid4
 import sentry_sdk
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from prometheus_fastapi_instrumentator import Instrumentator
 
 from app.core.config import get_settings
 from app.core.exceptions import build_success_envelope, register_exception_handlers
+from app.core.storage import LOCAL_STORAGE_DIR
 from app.modules.auth.router import router as auth_router
 from app.modules.career.router import router as career_router
 from app.modules.portfolio.router import router as portfolio_router
@@ -67,6 +69,14 @@ def create_app() -> FastAPI:
     app.include_router(career_router, prefix=settings.api_v1_prefix)
     app.include_router(portfolio_router, prefix=settings.api_v1_prefix)
     app.include_router(subscription_router, prefix=settings.api_v1_prefix)
+
+    if settings.app_env == "development":
+        LOCAL_STORAGE_DIR.mkdir(parents=True, exist_ok=True)
+        app.mount(
+            f"{settings.api_v1_prefix}/local-assets",
+            StaticFiles(directory=str(LOCAL_STORAGE_DIR)),
+            name="local-assets",
+        )
 
     @app.get(f"{settings.api_v1_prefix}/health", tags=["System"])
     async def health_check(request: Request) -> dict[str, object]:

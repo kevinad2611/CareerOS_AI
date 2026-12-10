@@ -2,7 +2,9 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { SUBSCRIPTION_STATUS_QUERY_KEY } from "@/features/subscription/hooks/use-subscription";
 import { ApiClientError } from "@/lib/api-client";
+import { getCareerDict, useI18n } from "@/lib/i18n";
 import {
   analyzeSkillGapRequest,
   fetchLatestCareerState,
@@ -21,19 +23,19 @@ export function useLatestCareerQuery() {
 
 export function useGenerateRoadmapMutation() {
   const queryClient = useQueryClient();
+  const { locale } = useI18n();
+  const t = getCareerDict(locale).toasts;
 
   return useMutation({
     mutationFn: generateCareerRoadmap,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: CAREER_STATE_QUERY_KEY });
-      toast.success("Đã tạo 12-Month Career Roadmap thành công!");
+      void queryClient.invalidateQueries({ queryKey: SUBSCRIPTION_STATUS_QUERY_KEY });
+      toast.success(t.roadmapSuccess);
     },
     onError: (error) => {
       if (error instanceof ApiClientError && error.status === 402) return;
-      const msg =
-        error instanceof ApiClientError
-          ? error.message
-          : "Không thể tạo lộ trình sự nghiệp.";
+      const msg = error instanceof ApiClientError ? error.message : t.roadmapError;
       toast.error(msg, { duration: 6000 });
     },
   });
@@ -41,19 +43,19 @@ export function useGenerateRoadmapMutation() {
 
 export function useAnalyzeSkillGapMutation() {
   const queryClient = useQueryClient();
+  const { locale } = useI18n();
+  const t = getCareerDict(locale).toasts;
 
   return useMutation({
     mutationFn: analyzeSkillGapRequest,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: CAREER_STATE_QUERY_KEY });
-      toast.success("Đã hoàn tất phân tích Skill Gap!");
+      void queryClient.invalidateQueries({ queryKey: SUBSCRIPTION_STATUS_QUERY_KEY });
+      toast.success(t.skillGapSuccess);
     },
     onError: (error) => {
       if (error instanceof ApiClientError && error.status === 402) return;
-      const msg =
-        error instanceof ApiClientError
-          ? error.message
-          : "Không thể phân tích Skill Gap.";
+      const msg = error instanceof ApiClientError ? error.message : t.skillGapError;
       toast.error(msg, { duration: 6000 });
     },
   });
@@ -61,6 +63,8 @@ export function useAnalyzeSkillGapMutation() {
 
 export function useToggleMilestoneMutation() {
   const queryClient = useQueryClient();
+  const { locale } = useI18n();
+  const t = getCareerDict(locale).toasts;
 
   return useMutation({
     mutationFn: toggleRoadmapMilestoneRequest,
@@ -68,10 +72,7 @@ export function useToggleMilestoneMutation() {
       void queryClient.invalidateQueries({ queryKey: CAREER_STATE_QUERY_KEY });
     },
     onError: (error) => {
-      const msg =
-        error instanceof ApiClientError
-          ? error.message
-          : "Không thể cập nhật tiến độ hành động.";
+      const msg = error instanceof ApiClientError ? error.message : t.milestoneError;
       toast.error(msg);
     },
   });

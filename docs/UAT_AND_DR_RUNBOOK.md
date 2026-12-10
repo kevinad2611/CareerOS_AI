@@ -8,10 +8,19 @@ Tài liệu đối chiếu nghiệm thu **STS v1.0** và quy trình vận hành 
 
 | Kịch bản | Nhóm người dùng đại diện | Phạm vi FR | Trạng thái Automated Test |
 | :--- | :--- | :--- | :--- |
-| **UAT-01: Resume Analysis** | OT Engineer, IT Support | `FR-011` – `FR-015` | Pass (`test_uat01_resume_upload_and_ai_ats_analysis`) |
-| **UAT-02: Career Roadmap & Skill Gap** | Data Analyst, Engineer | `FR-016` – `FR-018` | Pass (`test_uat02_career_roadmap_12_actions`) |
-| **UAT-03: Portfolio Generation** | IT Manager, Engineer | `FR-019` – `FR-021` | Pass (`test_uat03_portfolio_generation_and_assets`) |
+| **UAT-01: Resume Analysis** | OT Engineer, IT Support | `FR-011` – `FR-015` (+ VI/EN) | Pass (`test_uat01_resume_upload_and_ai_ats_analysis` + Live Gemini `1.83s`) |
+| **UAT-02: Career Roadmap & Skill Gap** | Data Analyst, Engineer | `FR-016` – `FR-018` (+ VI/EN) | Pass (`test_uat02_career_roadmap_12_actions`) |
+| **UAT-03: Portfolio Generation** | IT Manager, Engineer | `FR-019` – `FR-021` (+ VI/EN PDF) | Pass (`test_uat03_portfolio_generation_and_assets` + `test_fr020_and_fr021_pdf_and_qr_bytes_are_valid` VI/EN) |
 | **UAT-04: Subscription Upgrade (VNPay/MoMo)** | IT Support (Free -> Premium 99k) | `FR-022` – `FR-025` | Pass (`test_uat04_free_quota_402_then_vnpay_upgrade_unlocks_premium`) |
+
+### 1.1 Kết quả kiểm định Local Cloud-Dev & Song ngữ VI / EN (Phase 7)
+- **Automated Test Suite:** Backend `54/54 passed` (`pytest -q`, `ruff check .` 0 lỗi); Frontend `tsc --noEmit` 0 lỗi, `npm run lint` 0 lỗi/0 cảnh báo, `npm run build` biên dịch thành công `15/15` routes.
+- **Supabase Cloud (`ap-southeast-1`) Security Check:** Toàn bộ 16 bảng nghiệp vụ + `alembic_version` (`007_audit`) đã bật **RLS** (`Supabase Security Advisor: 0 errors`), xác thực JWT **ES256 JWKS** hoạt động thực tế, kết nối ổn định qua IPv4 Session Pooler.
+- **Live AI Gateway Check:** Kiểm thử thực tế với `GEMINI_API_KEY` (`gemini-3.5-flash-lite`) qua cơ chế tertiary fallback đạt latency **`1.83s`** (vượt chuẩn KPI `< 10s`), vượt qua kiểm định Pydantic `ATSAnalysisLLMOutput`.
+- **Dashboard & Song ngữ (`VI | EN`) Smoke Test:**
+  - Dashboard đồng bộ dữ liệu thật từ 5 query (`profile`, `subscription`, `resumes`, `career`, `portfolios`) và tự động cập nhật bộ đếm AI Quota (`Đã dùng X/5`) sau mỗi lượt AI.
+  - Nút chuyển đổi `VI | EN` hoạt động tức thì trên toàn bộ 15 routes (Landing, Auth, Workspace, Public `/p/[slug]`), giữ trạng thái qua SSR cookie `careeros_locale`.
+  - Bộ chọn ngôn ngữ đầu ra độc lập (`VI` | `EN`) hoạt động cho Phân tích CV (`/resume`), Career Coach (`/career`), và Portfolio Website + PDF A4 (`/portfolio`, `/p/[slug]`).
 
 ---
 

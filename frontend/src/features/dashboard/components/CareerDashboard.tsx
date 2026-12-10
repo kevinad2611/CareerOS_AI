@@ -1,60 +1,55 @@
 "use client";
 
-import {
-  CheckCircle2,
-  Circle,
-  Compass,
-  FileText,
-  Globe,
-  Sparkles,
-  Upload,
-} from "lucide-react";
+import { CheckCircle2, Circle, ExternalLink, Globe, Sparkles, Upload } from "lucide-react";
 import Link from "next/link";
-import { EmptyState } from "@/components/shared/EmptyState";
 import { QuotaBanner } from "@/components/shared/QuotaBanner";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useLatestCareerQuery } from "@/features/career/hooks/use-career";
+import { usePortfoliosQuery } from "@/features/portfolio/hooks/use-portfolio";
 import { useUserProfileQuery } from "@/features/profile/hooks/use-profile";
+import { useResumesQuery } from "@/features/resume/hooks/use-resume";
 import { useSubscriptionStatusQuery } from "@/features/subscription/hooks/use-subscription";
+import { getDashboardDict, useI18n } from "@/lib/i18n";
+import { DashboardActivityPanels } from "./DashboardActivityPanels";
+import { DashboardKpiGrid } from "./DashboardKpiGrid";
 
 export function CareerDashboard() {
+  const { locale } = useI18n();
+  const t = getDashboardDict(locale);
+
   const profileQuery = useUserProfileQuery();
   const subQuery = useSubscriptionStatusQuery();
+  const resumesQuery = useResumesQuery();
+  const careerQuery = useLatestCareerQuery();
+  const portfoliosQuery = usePortfoliosQuery();
+
   const profile = profileQuery.data;
   const sub = subQuery.data;
+  const resumes = resumesQuery.data;
+  const career = careerQuery.data;
+  const portfolios = portfoliosQuery.data;
+
   const completeness = profile?.completeness_score ?? 0;
-  const isPremium = sub?.plan === "premium";
-  const quotaRemaining = sub?.ai_quota_remaining ?? 5;
-  const quotaLimit = sub?.ai_quota_limit ?? 5;
-  const quotaPct = isPremium
-    ? 100
-    : quotaLimit > 0
-      ? Math.round((quotaRemaining / quotaLimit) * 100)
-      : 0;
+  const hasAnalyzedResume = Boolean(
+    resumes?.some((item) => typeof item.latest_ats_score === "number"),
+  );
+  const hasCareerPlan = Boolean(career?.latest_roadmap || career?.latest_skill_gap);
+  const publishedPortfolio = portfolios?.find((p) => p.is_published) ?? null;
+
+  const isKpiLoading =
+    profileQuery.isLoading ||
+    subQuery.isLoading ||
+    resumesQuery.isLoading ||
+    careerQuery.isLoading ||
+    portfoliosQuery.isLoading;
 
   const checklist = [
-    {
-      label: "Tải lên CV PDF/DOCX và chấm điểm ATS",
-      href: "/resume",
-      done: false,
-    },
-    {
-      label: `Hoàn thiện Hồ sơ cá nhân (${completeness}%)`,
-      href: "/profile",
-      done: completeness >= 60,
-    },
-    {
-      label: "Tạo 12-Month Career Roadmap & Skill Gap",
-      href: "/career",
-      done: false,
-    },
-    {
-      label: "Xuất bản Portfolio Website + PDF + QR Code",
-      href: "/portfolio",
-      done: false,
-    },
+    { label: t.checklist.stepResume, href: "/resume", done: hasAnalyzedResume },
+    { label: t.checklist.stepProfile(completeness), href: "/profile", done: completeness >= 60 },
+    { label: t.checklist.stepCareer, href: "/career", done: hasCareerPlan },
+    { label: t.checklist.stepPortfolio, href: "/portfolio", done: Boolean(publishedPortfolio) },
   ];
 
   return (
@@ -65,17 +60,15 @@ export function CareerDashboard() {
             <Skeleton className="h-8 w-56" />
           ) : (
             <h1 className="text-2xl font-bold tracking-tight text-foreground lg:text-3xl">
-              Xin chào{profile?.full_name ? `, ${profile.full_name}` : ""}
+              {t.greeting(profile?.full_name)}
             </h1>
           )}
-          <p className="mt-1 text-sm text-text-secondary">
-            Theo dõi điểm ATS, lộ trình 12 tháng, lượt AI và trạng thái Portfolio của bạn.
-          </p>
+          <p className="mt-1 text-sm text-text-secondary">{t.subtitle}</p>
         </div>
         <Button asChild>
           <Link href="/resume">
             <Upload className="mr-2 h-4 w-4" />
-            Phân tích CV mới
+            {t.analyzeNewCv}
           </Link>
         </Button>
       </div>
@@ -88,84 +81,32 @@ export function CareerDashboard() {
         />
       ) : null}
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <p className="text-xs font-medium text-text-secondary">Latest ATS Score</p>
-          </CardHeader>
-          <CardContent className="space-y-1">
-            <p className="font-mono text-3xl font-bold text-foreground">--/100</p>
-            <Link href="/resume" className="text-xs font-medium text-primary hover:underline">
-              Tải CV lên để chấm điểm →
-            </Link>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <p className="text-xs font-medium text-text-secondary">AI Quota tháng này</p>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            <div className="flex items-center justify-between">
-              <p className="font-mono text-3xl font-bold text-foreground">
-                {isPremium ? "∞" : `${quotaRemaining}/${quotaLimit}`}
-              </p>
-              <Badge variant={isPremium ? "ai" : "default"}>
-                {isPremium ? "Premium" : "Free Plan"}
-              </Badge>
-            </div>
-            <div className="h-1.5 w-full rounded-full bg-surface-muted">
-              <div
-                className="h-full rounded-full bg-primary transition-all"
-                style={{ width: `${quotaPct}%` }}
-              />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <p className="text-xs font-medium text-text-secondary">Career Roadmap</p>
-          </CardHeader>
-          <CardContent className="space-y-1">
-            <p className="font-mono text-3xl font-bold text-foreground">0/12</p>
-            <p className="truncate text-xs text-text-secondary">
-              {profile?.current_role && profile?.target_role
-                ? `${profile.current_role} → ${profile.target_role}`
-                : "Chưa khởi tạo lộ trình 12 tháng"}
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <p className="text-xs font-medium text-text-secondary">Portfolio Status</p>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            <Badge variant="outline">Chưa xuất bản</Badge>
-            <div>
-              <Link href="/portfolio" className="text-xs font-medium text-primary hover:underline">
-                Tạo Portfolio Website + QR →
-              </Link>
-            </div>
-          </CardContent>
-        </Card>
-      </section>
+      <DashboardKpiGrid
+        profile={profile}
+        sub={sub}
+        resumes={resumes}
+        career={career}
+        portfolios={portfolios}
+        isLoading={isKpiLoading}
+      />
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-ai-accent" />
-            <CardTitle className="text-base">Quick Start Checklist</CardTitle>
+            <CardTitle className="text-base">{t.checklist.title}</CardTitle>
           </div>
           <span className="font-mono text-xs text-text-secondary">
-            {checklist.filter((c) => c.done).length}/{checklist.length} hoàn tất
+            {t.checklist.completedCount(
+              checklist.filter((c) => c.done).length,
+              checklist.length,
+            )}
           </span>
         </CardHeader>
         <CardContent className="grid gap-3 md:grid-cols-2">
           {checklist.map((step) => (
             <Link
-              key={step.label}
+              key={step.href}
               href={step.href}
               className="flex items-center gap-3 rounded-lg border border-border p-3 text-sm transition-colors hover:bg-surface-muted"
             >
@@ -182,34 +123,42 @@ export function CareerDashboard() {
         </CardContent>
       </Card>
 
-      <section className="grid gap-6 lg:grid-cols-2">
-        <EmptyState
-          icon={FileText}
-          title="Chưa có lịch sử phân tích CV"
-          description="Tải lên CV PDF/DOCX để nhận điểm ATS Score và gợi ý cải thiện trong dưới 10 giây."
-          ctaLabel="Phân tích CV ngay"
-          ctaHref="/resume"
-        />
-        <EmptyState
-          icon={Compass}
-          title="Chưa có hành động Career Roadmap"
-          description="Khởi tạo lộ trình 12 tháng với tối thiểu 12 hành động cụ thể cho mục tiêu nghề nghiệp."
-          ctaLabel="Mở AI Career Coach"
-          ctaHref="/career"
-        />
-      </section>
+      <DashboardActivityPanels
+        resumes={resumes}
+        career={career}
+        isResumesLoading={resumesQuery.isLoading}
+        isCareerLoading={careerQuery.isLoading}
+      />
 
       <Card className="border-primary/20 bg-primary-soft/50">
         <CardContent className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            <Globe className="h-5 w-5 text-primary" />
+            <Globe className="h-5 w-5 shrink-0 text-primary" />
             <p className="text-sm text-foreground">
-              Muốn chia sẻ hồ sơ chuyên nghiệp bằng Public URL, PDF A4 và mã QR?
+              {publishedPortfolio
+                ? t.bottomCta.publishedText(publishedPortfolio.slug)
+                : t.bottomCta.unpublishedText}
             </p>
           </div>
-          <Button size="sm" variant="outline" asChild>
-            <Link href="/portfolio">Mở Portfolio Generator</Link>
-          </Button>
+          <div className="flex items-center gap-2">
+            {publishedPortfolio ? (
+              <Button size="sm" asChild>
+                <Link
+                  href={`/p/${publishedPortfolio.slug}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {t.bottomCta.viewPublic}
+                  <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
+                </Link>
+              </Button>
+            ) : null}
+            <Button size="sm" variant="outline" asChild>
+              <Link href="/portfolio">
+                {publishedPortfolio ? t.bottomCta.editPortfolio : t.bottomCta.openGenerator}
+              </Link>
+            </Button>
+          </div>
         </CardContent>
       </Card>
     </div>

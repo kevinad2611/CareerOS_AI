@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ApiClientError } from "@/lib/api-client";
+import { getProfileDict, useI18n } from "@/lib/i18n";
 import { fetchUserProfile, updateUserProfile } from "../api";
 import type { ProfileFormData } from "../schemas";
 
@@ -17,18 +18,17 @@ export function useUserProfileQuery() {
 
 export function useUpdateUserProfileMutation() {
   const queryClient = useQueryClient();
+  const { locale } = useI18n();
+  const t = getProfileDict(locale);
 
   return useMutation({
     mutationFn: (payload: ProfileFormData) => updateUserProfile(payload),
     onSuccess: (updated) => {
       queryClient.setQueryData(PROFILE_QUERY_KEY, updated);
-      toast.success("Đã lưu hồ sơ cá nhân thành công!");
+      toast.success(t.savedToast);
     },
     onError: (error) => {
-      const message =
-        error instanceof ApiClientError
-          ? error.message
-          : "Không thể lưu hồ sơ cá nhân.";
+      const message = error instanceof ApiClientError ? error.message : t.saveError;
       toast.error(message, { duration: 6000 });
     },
   });

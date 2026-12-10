@@ -4,6 +4,8 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.core.i18n import OutputLanguage
+
 
 class GapPriority(StrEnum):
     HIGH = "high"
@@ -73,6 +75,7 @@ class CareerRoadmapRequest(BaseModel):
     current_role: str = Field(..., min_length=2, max_length=120)
     target_role: str = Field(..., min_length=2, max_length=120)
     resume_id: uuid.UUID | None = None
+    language: OutputLanguage = OutputLanguage.VI
 
 
 class CareerRoadmapResponse(BaseModel):
@@ -100,6 +103,7 @@ class SkillGapRequest(BaseModel):
     target_role: str = Field(..., min_length=2, max_length=120)
     current_skills: list[str] = Field(default_factory=list, max_length=60)
     roadmap_id: uuid.UUID | None = None
+    language: OutputLanguage = OutputLanguage.VI
 
 
 class SkillGapResponse(BaseModel):

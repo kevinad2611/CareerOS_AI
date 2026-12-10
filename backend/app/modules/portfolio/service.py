@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.exceptions import AppException
+from app.core.i18n import build_language_constraint
 from app.core.storage import R2StorageClient
 from app.modules.ai_gateway.schemas import AIFeature, PromptSpec
 from app.modules.ai_gateway.service import AIGatewayService
@@ -93,6 +94,7 @@ class PortfolioService:
             context={
                 "template": payload.template.value,
                 "template_focus": _TEMPLATE_GUIDANCE[payload.template],
+                "output_language": payload.language.value,
                 "full_name": profile.full_name,
                 "title": profile.title,
                 "current_role": profile.current_role,
@@ -110,6 +112,13 @@ class PortfolioService:
             constraints=[
                 "Ground every project, employer, and skill strictly in CONTEXT.",
                 "Highlight quantified impact matching the chosen template style.",
+                build_language_constraint(
+                    payload.language,
+                    domain=(
+                        "portfolio copy (hero_title, hero_subtitle, about, highlights labels, "
+                        "projects, call_to_action)"
+                    ),
+                ),
             ],
             output_schema=PortfolioContentLLMOutput.model_json_schema(),
             validation=[
@@ -126,7 +135,7 @@ class PortfolioService:
             prompt_spec=prompt_spec,
             response_schema=PortfolioContentLLMOutput,
         )
-        content = gateway_res.data
+        content = gateway_res.data.model_copy(update={"language": payload.language})
         portfolio_id = existing_by_slug.id if existing_by_slug else uuid.uuid4()
 
         pdf_bytes = generate_portfolio_pdf(
@@ -136,6 +145,7 @@ class PortfolioService:
             portfolio_url=portfolio_url,
             experiences=profile.experiences,
             certifications=profile.certifications,
+            language=payload.language,
         )
         qr_bytes = generate_qr_code_png(portfolio_url)
 

@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from alembic import context
 from app.core.config import get_settings
-from app.core.database import Base
+from app.core.database import Base, normalize_async_database_url
 
 # Import all modular monolith models to register all 16 tables on Base.metadata
 from app.modules.ai_gateway import models as ai_gateway_models  # noqa: F401
@@ -25,7 +25,8 @@ settings = get_settings()
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-config.set_main_option("sqlalchemy.url", settings.database_url)
+_normalized_db_url, _db_connect_args = normalize_async_database_url(settings.database_url)
+config.set_main_option("sqlalchemy.url", _normalized_db_url.replace("%", "%%"))
 target_metadata = Base.metadata
 
 
@@ -57,6 +58,7 @@ async def run_async_migrations() -> None:
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
+        connect_args=_db_connect_args,
     )
     async with connectable.connect() as connection:
         await connection.run_sync(do_run_migrations)

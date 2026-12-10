@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ApiClientError } from "@/lib/api-client";
+import { getAuthDict, useI18n } from "@/lib/i18n";
 import type { UserClass } from "@/types/api";
 import { useRegisterMutation } from "../hooks/use-auth";
 import { registerFormSchema, USER_CLASS_OPTIONS } from "../schemas";
@@ -17,6 +18,8 @@ import { PasswordStrengthBar } from "./PasswordStrengthBar";
 export function RegisterForm() {
   const router = useRouter();
   const registerMutation = useRegisterMutation();
+  const { locale } = useI18n();
+  const t = getAuthDict(locale).register;
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -36,7 +39,7 @@ export function RegisterForm() {
       password,
     });
     if (!parsed.success) {
-      setFormError(parsed.error.issues[0]?.message ?? "Vui lòng kiểm tra lại thông tin.");
+      setFormError(parsed.error.issues[0]?.message ?? t.failedError);
       return;
     }
 
@@ -44,9 +47,7 @@ export function RegisterForm() {
       const result = await registerMutation.mutateAsync(parsed.data);
       router.push(`/verify-email?email=${encodeURIComponent(result.email)}`);
     } catch (error) {
-      setFormError(
-        error instanceof ApiClientError ? error.message : "Đăng ký không thành công.",
-      );
+      setFormError(error instanceof ApiClientError ? error.message : t.failedError);
     }
   }
 
@@ -55,10 +56,10 @@ export function RegisterForm() {
       {formError ? <Alert variant="error">{formError}</Alert> : null}
 
       <div className="space-y-1.5">
-        <Label htmlFor="reg-fullname">Họ và tên</Label>
+        <Label htmlFor="reg-fullname">{t.fullNameLabel}</Label>
         <Input
           id="reg-fullname"
-          placeholder="Nguyễn Văn A"
+          placeholder={t.fullNamePlaceholder}
           value={fullName}
           onChange={(e) => setFullName(e.target.value)}
           required
@@ -66,12 +67,12 @@ export function RegisterForm() {
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="reg-email">Email</Label>
+        <Label htmlFor="reg-email">{t.emailLabel}</Label>
         <Input
           id="reg-email"
           type="email"
           autoComplete="email"
-          placeholder="ban@congty.com"
+          placeholder="name@company.com"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
@@ -79,7 +80,7 @@ export function RegisterForm() {
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="reg-class">Nhóm nghề nghiệp</Label>
+        <Label htmlFor="reg-class">{t.userClassLabel}</Label>
         <select
           id="reg-class"
           value={userClass}
@@ -95,13 +96,13 @@ export function RegisterForm() {
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="reg-password">Mật khẩu</Label>
+        <Label htmlFor="reg-password">{t.passwordLabel}</Label>
         <div className="relative">
           <Input
             id="reg-password"
             type={showPassword ? "text" : "password"}
             autoComplete="new-password"
-            placeholder="Tối thiểu 8 ký tự gồm chữ hoa, thường, số"
+            placeholder="••••••••"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className="pr-10"
@@ -111,7 +112,7 @@ export function RegisterForm() {
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
             className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-foreground"
-            aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+            aria-label={showPassword ? "Hide password" : "Show password"}
           >
             {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>
@@ -123,17 +124,17 @@ export function RegisterForm() {
         {registerMutation.isPending ? (
           <>
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            Đang tạo tài khoản...
+            {t.submitting}
           </>
         ) : (
-          "Tạo tài khoản miễn phí"
+          t.submit
         )}
       </Button>
 
       <p className="text-center text-sm text-text-secondary">
-        Đã có tài khoản?{" "}
+        {t.haveAccount}{" "}
         <Link href="/login" className="font-medium text-primary hover:underline">
-          Đăng nhập
+          {t.loginLink}
         </Link>
       </p>
     </form>
