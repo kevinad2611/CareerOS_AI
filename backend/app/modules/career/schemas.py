@@ -152,3 +152,41 @@ class SkillGapResponse(BaseModel):
 class CareerStateResponse(BaseModel):
     latest_roadmap: CareerRoadmapResponse | None = None
     latest_skill_gap: SkillGapResponse | None = None
+
+
+class DeliverableDraftRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    index: int = Field(..., ge=0, le=23)
+    language: OutputLanguage = OutputLanguage.VI
+
+
+class DeliverableDraftSection(BaseModel):
+    heading: str = Field(..., min_length=2, max_length=160)
+    content: str = Field(..., min_length=10, max_length=2500)
+
+
+class DeliverableDraftLLMOutput(BaseModel):
+    """Structured practical deliverable draft generated via AI Gateway."""
+
+    document_title: str = Field(..., min_length=4, max_length=180)
+    executive_summary: str = Field(..., min_length=20, max_length=1200)
+    sections: list[DeliverableDraftSection] = Field(..., min_length=3, max_length=8)
+    action_checklist: list[str] = Field(..., min_length=3, max_length=12)
+
+
+class DeliverableDraftResponse(BaseModel):
+    roadmap_id: uuid.UUID
+    milestone_index: int
+    month: int
+    quarter: RoadmapQuarter
+    milestone_title: str
+    deliverable_name: str
+    document_title: str
+    executive_summary: str
+    sections: list[DeliverableDraftSection]
+    action_checklist: list[str]
+    markdown_content: str
+    language: OutputLanguage
+    model_used: str
+    latency_ms: int

@@ -10,6 +10,7 @@ import {
   fetchResumeDetail,
   fetchResumesList,
   generateResumeFromProfileRequest,
+  matchResumeWithJdRequest,
   uploadResumeFile,
 } from "../api";
 
@@ -88,6 +89,27 @@ export function useGenerateResumeFromProfileMutation() {
         return;
       }
       const msg = error instanceof ApiClientError ? error.message : t.generateCvError;
+      toast.error(msg, { duration: 6000 });
+    },
+  });
+}
+
+export function useMatchResumeJdMutation() {
+  const queryClient = useQueryClient();
+  const { locale } = useI18n();
+  const t = getResumeDict(locale).toasts;
+
+  return useMutation({
+    mutationFn: matchResumeWithJdRequest,
+    onSuccess: (data) => {
+      void queryClient.invalidateQueries({ queryKey: SUBSCRIPTION_STATUS_QUERY_KEY });
+      toast.success(t.jdMatchSuccess(data.match_score));
+    },
+    onError: (error) => {
+      if (error instanceof ApiClientError && error.status === 402) {
+        return;
+      }
+      const msg = error instanceof ApiClientError ? error.message : t.jdMatchError;
       toast.error(msg, { duration: 6000 });
     },
   });

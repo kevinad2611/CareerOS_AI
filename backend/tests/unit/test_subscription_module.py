@@ -320,3 +320,141 @@ async def test_dev_quota_bypass_only_applies_in_development(
     monkeypatch.setattr(settings, "app_env", "production")
     monkeypatch.setattr(settings, "ai_quota_enforced", False)
     assert settings.is_ai_quota_bypassed is False
+
+
+async def test_checkout_job_hunt_pass_tier_sets_49k_and_14_days(client: AsyncClient) -> None:
+    user_id = uuid.uuid4()
+    supabase_uid = uuid.uuid4()
+    user = User(
+        id=user_id,
+        supabase_uid=supabase_uid,
+        email="pass@careeros.ai",
+        full_name="Job Hunter",
+        user_class="engineer",
+        is_active=True,
+    )
+    sub = Subscription(
+        id=uuid.uuid4(),
+        user_id=user_id,
+        plan="free",
+        status="active",
+        ai_quota_limit=5,
+        started_at=datetime.now(UTC),
+    )
+    db = MagicMock()
+    db.scalar = AsyncMock(side_effect=[user, sub])
+    db.add = MagicMock()
+    db.flush = AsyncMock()
+    db.commit = AsyncMock()
+    app.dependency_overrides[get_db] = lambda: db
+
+    resp = await client.post(
+        "/api/v1/subscription/checkout",
+        headers={"Authorization": f"Bearer {_make_jwt(str(supabase_uid))}"},
+        json={"gateway": "vnpay", "billing_tier": "job_hunt_pass"},
+    )
+    assert resp.status_code == 200
+    data = resp.json()["data"]
+    assert data["billing_tier"] == "job_hunt_pass"
+    assert data["amount"] == 49000
+    assert data["duration_days"] == 14
+
+
+async def test_p716_job_hunt_pass_can_upgrade_to_monthly_premium_and_dev_sandbox_completes(
+    client: AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    settings = get_settings()
+    monkeypatch.setattr(settings, "app_env", "development")
+
+    user_id = uuid.uuid4()
+    supabase_uid = uuid.uuid4()
+    user = User(
+        id=user_id,
+        supabase_uid=supabase_uid,
+        email="upgrade@careeros.ai",
+        full_name="Upgrade Tester",
+        user_class="engineer",
+        is_active=True,
+    )
+    sub = Subscription(
+        id=uuid.uuid4(),
+        user_id=user_id,
+        plan="premium",
+        billing_tier="job_hunt_pass",
+        status="active",
+        ai_quota_limit=None,
+        started_at=datetime.now(UTC),
+        expires_at=datetime.now(UTC) + timedelta(days=10),
+    )
+
+    # 1. Re-purchasing job_hunt_pass while active -> 409 ALREADY_ON_TIER
+    db1 = MagicMock()
+    db1.scalar = AsyncMock(side_effect=[user, sub])
+    app.dependency_overrides[get_db] = lambda: db1
+    token = _make_jwt(str(supabase_uid))
+    dup_resp = await client.post(
+        "/api/v1/subscription/checkout",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"gateway": "vnpay", "billing_tier": "job_hunt_pass"},
+    )
+    assert dup_resp.status_code == 409
+    assert dup_resp.json()["error"]["code"] == "ALREADY_ON_TIER"
+
+    # 2. Upgrading job_hunt_pass -> monthly_premium succeeds (200)
+    db2 = MagicMock()
+    db2.scalar = AsyncMock(side_effect=[user, sub])
+    db2.add = MagicMock()
+    db2.flush = AsyncMock()
+    db2.commit = AsyncMock()
+    app.dependency_overrides[get_db] = lambda: db2
+    up_resp = await client.post(
+        "/api/v1/subscription/checkout",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"gateway": "momo", "billing_tier": "monthly_premium"},
+    )
+    assert up_resp.status_code == 200
+    assert up_resp.json()["data"]["billing_tier"] == "monthly_premium"
+    assert up_resp.json()["data"]["amount"] == 99000
+
+    # 3. Dev Sandbox payment completion activates monthly_premium
+    payment_id = uuid.uuid4()
+    pending_payment = Payment(
+        id=payment_id,
+        user_id=user_id,
+        subscription_id=sub.id,
+        gateway="momo",
+        idempotency_key=f"momo_{payment_id.hex}",
+        amount=99000,
+        currency="VND",
+        status="pending",
+        retry_count=0,
+        raw_payload={"billing_tier": "monthly_premium", "duration_days": 30},
+    )
+    db3 = MagicMock()
+    db3.scalar = AsyncMock(side_effect=[user, pending_payment, pending_payment, sub])
+    db3.add = MagicMock()
+    db3.flush = AsyncMock()
+    db3.commit = AsyncMock()
+    app.dependency_overrides[get_db] = lambda: db3
+
+    done_resp = await client.post(
+        "/api/v1/subscription/dev/complete-payment",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"payment_id": str(payment_id), "outcome": "succeeded"},
+    )
+    assert done_resp.status_code == 200
+    assert done_resp.json()["data"]["payment_status"] == "succeeded"
+    assert sub.billing_tier == "monthly_premium"
+
+    # 4. In production, dev/complete-payment is strictly forbidden (403)
+    monkeypatch.setattr(settings, "app_env", "production")
+    db4 = MagicMock()
+    db4.scalar = AsyncMock(side_effect=[user])
+    app.dependency_overrides[get_db] = lambda: db4
+    prod_resp = await client.post(
+        "/api/v1/subscription/dev/complete-payment",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"payment_id": str(payment_id), "outcome": "succeeded"},
+    )
+    assert prod_resp.status_code == 403

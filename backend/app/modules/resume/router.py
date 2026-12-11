@@ -12,6 +12,7 @@ from app.modules.auth.service import AuthService
 from app.modules.resume.schemas import (
     ResumeAnalyzeRequest,
     ResumeGenerateFromProfileRequest,
+    ResumeJDMatchRequest,
 )
 from app.modules.resume.service import ResumeService
 from app.modules.subscription.quota import require_ai_quota
@@ -85,6 +86,25 @@ async def generate_resume_from_profile(
         target_role=payload.target_role,
         language=payload.language,
         include_avatar=payload.include_avatar,
+        ip_address=request.client.host if request.client else None,
+        user_agent=request.headers.get("user-agent"),
+    )
+    return build_success_envelope(result.model_dump(mode="json"), request.state.request_id)
+
+
+@router.post("/match-jd", dependencies=[Depends(ai_resume_rate_limit), Depends(require_ai_quota)])
+async def match_resume_with_jd(
+    payload: ResumeJDMatchRequest,
+    request: Request,
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    service: Annotated[ResumeService, Depends(get_resume_service)],
+) -> dict[str, object]:
+    user = await AuthService.get_user_by_supabase_uid(db, current_user.user_id)
+    result = await service.match_resume_with_jd(
+        db,
+        user,
+        payload,
         ip_address=request.client.host if request.client else None,
         user_agent=request.headers.get("user-agent"),
     )

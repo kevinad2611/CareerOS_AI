@@ -4,11 +4,13 @@ import {
   resumeAnalysisSchema,
   resumeDetailResponseSchema,
   resumeGenerateFromProfileSchema,
+  resumeJdMatchSchema,
   resumeListResponseSchema,
   resumeUploadResponseSchema,
   type ResumeAnalysis,
   type ResumeDetail,
   type ResumeGenerateFromProfileResponse,
+  type ResumeJDMatchResponse,
   type ResumeListItem,
   type ResumeUploadResponse,
 } from "./schemas";
@@ -50,6 +52,25 @@ export async function generateResumeFromProfileRequest(input: {
       include_avatar: input.include_avatar,
     },
     schema: resumeGenerateFromProfileSchema,
+  });
+  return res.data;
+}
+
+export async function matchResumeWithJdRequest(input: {
+  resume_id: string;
+  job_title?: string;
+  job_description: string;
+  language: Locale;
+}): Promise<ResumeJDMatchResponse> {
+  const res = await apiRequest("/resume/match-jd", {
+    method: "POST",
+    body: {
+      resume_id: input.resume_id,
+      job_title: input.job_title?.trim() ? input.job_title.trim() : undefined,
+      job_description: input.job_description.trim(),
+      language: input.language,
+    },
+    schema: resumeJdMatchSchema,
   });
   return res.data;
 }

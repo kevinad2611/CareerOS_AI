@@ -2,13 +2,13 @@ import type { Locale } from "../types";
 
 export const portfolioDict = {
   vi: {
-    pageTitle: "AI Portfolio Generator",
+    pageTitle: "Trình tạo Portfolio AI",
     pageSubtitle:
-      "Quản lý độc lập 2 phiên bản Portfolio Tiếng Việt (VI) và Tiếng Anh (EN) — mỗi phiên bản có Public URL, PDF A4 và mã QR riêng, chuẩn 100% đơn ngữ.",
+      "Quản lý độc lập 2 phiên bản Portfolio Tiếng Việt (VI) và Tiếng Anh (EN) — mỗi phiên bản có đường dẫn công khai, PDF A4 và mã QR riêng, chuẩn 100% đơn ngữ.",
     versionTabs: {
       viTitle: "Portfolio Tiếng Việt (VI)",
       viSubtitle: "100% tiếng Việt cho nhà tuyển dụng trong nước",
-      enTitle: "English Portfolio (EN)",
+      enTitle: "Portfolio Tiếng Anh (EN)",
       enSubtitle: "100% tiếng Anh cho doanh nghiệp FDI / toàn cầu",
       published: "Đã xuất bản",
       notCreated: "Chưa tạo",
@@ -16,7 +16,7 @@ export const portfolioDict = {
       activeNoticeEn: "Đang cấu hình phiên bản Tiếng Anh (EN) — tách biệt hoàn toàn với bản Tiếng Việt.",
     },
     configCardTitle: "Cấu hình Mẫu giao diện & Đường dẫn",
-    slugLabel: "Đường dẫn công khai (Public URL Slug)",
+    slugLabel: "Đường dẫn công khai (Slug)",
     slugPlaceholderVi: "nguyen-van-a-vi",
     slugPlaceholderEn: "nguyen-van-a-en",
     slugHelper:
@@ -41,13 +41,13 @@ export const portfolioDict = {
     emptyCta: "Cập nhật Hồ sơ trước khi tạo",
     legacySyncNotice:
       "Bản Portfolio này được tạo trước khi nâng cấp dịch đồng bộ Kinh nghiệm/Học vấn/Chứng chỉ. Nhấn nút cập nhật bằng AI ở bên trái để đồng bộ 100% ngôn ngữ.",
-    copyUrl: "Copy URL",
-    copiedToast: "Đã sao chép Public Portfolio URL!",
-    openPublicPage: "Mở Public Page",
+    copyUrl: "Sao chép link",
+    copiedToast: "Đã sao chép đường dẫn Portfolio công khai!",
+    openPublicPage: "Mở trang công khai",
     downloadPdf: "Tải PDF",
-    qrCode: "QR Code",
-    desktopView: "Xem chế độ Desktop",
-    mobileView: "Xem chế độ Mobile",
+    qrCode: "Mã QR",
+    desktopView: "Xem màn hình máy tính",
+    mobileView: "Xem màn hình di động",
     publishedToast: (slug: string) => `Đã xuất bản Portfolio tại /p/${slug}!`,
     generateError: "Không thể khởi tạo Portfolio.",
     templates: {

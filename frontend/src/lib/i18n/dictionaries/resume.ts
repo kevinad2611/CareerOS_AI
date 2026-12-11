@@ -2,12 +2,42 @@ import type { Locale } from "../types";
 
 export const resumeDict = {
   vi: {
-    pageTitle: "AI Resume Studio & ATS Analyzer",
+    pageTitle: "Phân tích & Tạo CV chuẩn ATS",
     pageSubtitle:
       "Tạo CV chuẩn ATS (PDF A4 + Word DOCX) từ 100% dữ liệu thật trong Hồ sơ cá nhân hoặc tải lên CV để chấm điểm ATS song ngữ VI/EN trong dưới 10 giây.",
     tabs: {
       analyze: "Tải lên & Phân tích CV",
       generate: "Tạo CV chuẩn ATS từ Hồ sơ",
+      jdMatch: "Chấm điểm CV theo JD",
+    },
+    jdMatch: {
+      cardTitle: "Đối chiếu & Chấm điểm CV theo từng Mô tả công việc (JD)",
+      cardSubtitle:
+        "Chọn 1 CV hiện có (PDF/DOCX), dán nội dung JD tuyển dụng để đo % phù hợp, phát hiện từ khóa còn thiếu và nhận gợi ý sửa từng đoạn sát dữ kiện thật.",
+      selectResumeLabel: "Chọn CV để đối chiếu",
+      noResumeNotice: "Bạn chưa có CV nào. Hãy tải lên CV hoặc tạo CV từ Hồ sơ trước.",
+      jobTitleLabel: "Chức danh tuyển dụng (tùy chọn)",
+      jobTitlePlaceholder: "VD: Trưởng phòng CNTT (IT Manager) / Cloud Security Engineer",
+      jdLabel: "Nội dung Mô tả công việc (JD)",
+      jdPlaceholder: "Dán toàn bộ yêu cầu công việc, trách nhiệm và kỹ năng từ tin tuyển dụng (tối thiểu 40 ký tự)...",
+      jdTooShort: "Vui lòng dán nội dung JD tối thiểu 40 ký tự.",
+      languageLabel: "Ngôn ngữ báo cáo đối chiếu",
+      submitCta: "Chấm độ phù hợp theo JD",
+      stepperTitle: "AI đang so khớp CV của bạn với Mô tả công việc (JD)...",
+      steps: [
+        "Bước 1: Trích xuất yêu cầu cốt lõi & từ khóa ATS từ JD",
+        "Bước 2: So khớp với nội dung thực tế trong CV đã chọn",
+        "Bước 3: Chấm % độ phù hợp & đề xuất chỉnh sửa sát dữ kiện thật",
+      ],
+      scoreTitle: "Độ phù hợp với JD",
+      matchedKeywords: "Từ khóa đã có trong CV",
+      missingKeywords: "Từ khóa thiếu hụt so với JD",
+      rewritesTitle: "Gợi ý sửa từng đoạn trên CV (Không bịa kinh nghiệm)",
+      currentLabel: "Nội dung hiện tại trên CV",
+      suggestedLabel: "Đề xuất viết lại sát JD",
+      reasonLabel: "Lý do tối ưu:",
+      copyBtn: "Sao chép đoạn sửa",
+      copiedToast: "Đã sao chép đoạn gợi ý chỉnh sửa!",
     },
     generator: {
       cardTitle: "Tạo CV chuẩn ATS từ dữ liệu Hồ sơ cá nhân",
@@ -35,7 +65,7 @@ export const resumeDict = {
         "Bước 2: AI biên tập câu chữ chuẩn ATS theo đúng ngôn ngữ & khóa cứng 100% sự thật",
         "Bước 3: Kiểm định chống ảo giác (8 tiêu chí ATS) & xuất PDF A4 + Word (.docx)",
       ],
-      groundingBadge: (count: number) => `Đã xác thực ${count} dữ kiện thật · Zero Hallucination`,
+      groundingBadge: (count: number) => `Đã xác thực ${count} dữ kiện thật · Không ảo giác`,
       filteredSkillsNote: (skills: string[]) =>
         `Bộ lọc chống ảo giác đã chặn kỹ năng không có trong hồ sơ: ${skills.join(", ")}`,
       sanitizedNumbersNote: (nums: string[]) =>
@@ -83,7 +113,7 @@ export const resumeDict = {
       excellent: "Xuất sắc",
       good: "Khá tốt",
       needsWork: "Cần tối ưu",
-      keywords: "Từ khóa ngành (Keywords)",
+      keywords: "Từ khóa chuyên ngành",
       formatting: "Bố cục & định dạng",
       impact: "Tác động định lượng",
       completeness: "Độ đầy đủ hồ sơ",
@@ -105,6 +135,8 @@ export const resumeDict = {
       analyzeError: "Phân tích CV gặp sự cố. Vui lòng thử lại.",
       generateCvSuccess: (name: string) => `Đã tạo CV chuẩn ATS "${name}" (PDF + DOCX)!`,
       generateCvError: "Không thể tạo CV từ hồ sơ. Vui lòng thử lại.",
+      jdMatchSuccess: (score: number) => `Độ phù hợp CV với JD đạt ${score}%!`,
+      jdMatchError: "Không thể đối chiếu CV với JD. Vui lòng thử lại.",
     },
   },
   en: {
@@ -114,6 +146,36 @@ export const resumeDict = {
     tabs: {
       analyze: "Upload & Analyze CV",
       generate: "Generate ATS CV from Profile",
+      jdMatch: "Score CV vs JD",
+    },
+    jdMatch: {
+      cardTitle: "Score & Tailor Your CV Against Any Job Description (JD)",
+      cardSubtitle:
+        "Select any uploaded or generated CV, paste the target JD to calculate your match %, spot missing keywords, and get grounded rewrite suggestions.",
+      selectResumeLabel: "Select CV to compare",
+      noResumeNotice: "No CVs available yet. Upload a CV or generate one from your Profile first.",
+      jobTitleLabel: "Target Job Title (optional)",
+      jobTitlePlaceholder: "e.g. IT Manager / Cloud Security Engineer",
+      jdLabel: "Job Description (JD)",
+      jdPlaceholder: "Paste the full job requirements, responsibilities, and skills here (minimum 40 characters)...",
+      jdTooShort: "Please paste a Job Description of at least 40 characters.",
+      languageLabel: "Report Output Language",
+      submitCta: "Score Match vs JD",
+      stepperTitle: "AI is benchmarking your CV against the Job Description...",
+      steps: [
+        "Step 1: Extracting core requirements & ATS keywords from the JD",
+        "Step 2: Comparing against your real CV content",
+        "Step 3: Computing match % & grounded section rewrites",
+      ],
+      scoreTitle: "JD Compatibility Score",
+      matchedKeywords: "Matched Keywords in CV",
+      missingKeywords: "Missing Keywords from JD",
+      rewritesTitle: "Grounded Section Rewrite Suggestions (Zero Fabrication)",
+      currentLabel: "Current CV Excerpt",
+      suggestedLabel: "Suggested JD-Aligned Rewrite",
+      reasonLabel: "Why this helps:",
+      copyBtn: "Copy Rewrite",
+      copiedToast: "Suggested rewrite copied!",
     },
     generator: {
       cardTitle: "Generate ATS-Compliant CV from Your Profile",
@@ -211,6 +273,8 @@ export const resumeDict = {
       analyzeError: "Resume analysis failed. Please try again.",
       generateCvSuccess: (name: string) => `Generated ATS CV "${name}" (PDF + DOCX)!`,
       generateCvError: "Unable to generate CV from profile. Please try again.",
+      jdMatchSuccess: (score: number) => `CV-to-JD compatibility score: ${score}%!`,
+      jdMatchError: "Unable to match CV against JD. Please try again.",
     },
   },
 } as const;

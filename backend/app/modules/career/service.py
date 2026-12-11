@@ -1,5 +1,5 @@
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import status
@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import AppException
-from app.core.i18n import build_language_constraint
+from app.core.i18n import OutputLanguage, build_language_constraint
 from app.modules.ai_gateway.embeddings import RoleBenchmarkStore
 from app.modules.ai_gateway.schemas import AIFeature, PromptSpec
 from app.modules.ai_gateway.seed_benchmarks import ROLE_BENCHMARKS
@@ -21,14 +21,19 @@ from app.modules.career.schemas import (
     CareerRoadmapResponse,
     CareerStateResponse,
     CertificationSuggestion,
+    DeliverableDraftLLMOutput,
+    DeliverableDraftRequest,
+    DeliverableDraftResponse,
     MissingSkillItem,
     RoadmapMilestone,
+    RoadmapQuarter,
     SkillGapLLMOutput,
     SkillGapRequest,
     SkillGapResponse,
 )
 from app.modules.profile.service import ProfileService
 from app.modules.profile.taxonomy import format_taxonomy_path
+from app.modules.subscription.quota import enforce_ai_quota_for_user
 
 
 class CareerService:
@@ -198,6 +203,30 @@ class CareerService:
         ip_address: str | None = None,
         user_agent: str | None = None,
     ) -> SkillGapResponse:
+        is_paired_with_fresh_roadmap = False
+        if payload.roadmap_id is not None:
+            roadmap = await db.scalar(
+                select(CareerRoadmap).where(
+                    CareerRoadmap.id == payload.roadmap_id,
+                    CareerRoadmap.user_id == user.id,
+                )
+            )
+            existing_gap = await db.scalar(
+                select(SkillGap.id).where(
+                    SkillGap.roadmap_id == payload.roadmap_id,
+                    SkillGap.user_id == user.id,
+                )
+            )
+            if roadmap is not None and existing_gap is None:
+                created_at = roadmap.created_at
+                if created_at.tzinfo is None:
+                    created_at = created_at.replace(tzinfo=UTC)
+                if datetime.now(UTC) - created_at <= timedelta(seconds=120):
+                    is_paired_with_fresh_roadmap = True
+
+        if not is_paired_with_fresh_roadmap:
+            await enforce_ai_quota_for_user(db, user.id)
+
         profile = await ProfileService.get_full_profile(db, user)
         merged_skills = list(
             dict.fromkeys(
@@ -271,6 +300,7 @@ class CareerService:
             feature=AIFeature.SKILL_GAP_ANALYSIS,
             prompt_spec=prompt_spec,
             response_schema=SkillGapLLMOutput,
+            billable=not is_paired_with_fresh_roadmap,
         )
         output = gateway_res.data
         now = datetime.now(UTC)
@@ -363,6 +393,154 @@ class CareerService:
         roadmap.updated_at = datetime.now(UTC)
         await db.commit()
         return self._map_roadmap(roadmap)
+
+    async def draft_milestone_deliverable(
+        self,
+        db: AsyncSession,
+        user: User,
+        *,
+        roadmap_id: uuid.UUID,
+        payload: DeliverableDraftRequest,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+    ) -> DeliverableDraftResponse:
+        roadmap = await db.scalar(
+            select(CareerRoadmap).where(
+                CareerRoadmap.id == roadmap_id,
+                CareerRoadmap.user_id == user.id,
+            )
+        )
+        if roadmap is None:
+            raise AppException(
+                code="ROADMAP_NOT_FOUND",
+                message="Career roadmap was not found.",
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+        milestones = list(roadmap.roadmap or [])
+        if payload.index < 0 or payload.index >= len(milestones):
+            raise AppException(
+                code="INVALID_MILESTONE_INDEX",
+                message="Milestone index is out of bounds.",
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+
+        milestone = RoadmapMilestone.model_validate(milestones[payload.index])
+        profile = await ProfileService.get_full_profile(db, user)
+        taxonomy_path = format_taxonomy_path(
+            profile.industry_group_code,
+            profile.industry_sector_code,
+            profile.specialization_code,
+            language=payload.language,
+        )
+
+        prompt_spec = PromptSpec(
+            role=(
+                "Executive Career Coach and Practical Management Consultant helping professionals "
+                "produce real workplace deliverable drafts (SOPs, budgets, policies, scorecards, "
+                "project blueprints, dashboards)."
+            ),
+            context={
+                "output_language": payload.language.value,
+                "career_taxonomy_path": taxonomy_path,
+                "current_role": roadmap.current_role,
+                "target_role": roadmap.target_role,
+                "candidate_name": profile.full_name,
+                "candidate_skills": [s.name for s in profile.skills[:15]],
+                "milestone_month": milestone.month,
+                "milestone_quarter": milestone.quarter.value,
+                "milestone_title": milestone.title,
+                "milestone_action": milestone.action,
+                "deliverable_name": milestone.deliverable,
+            },
+            task=(
+                "Create an immediately usable, structured practical draft document for the "
+                "specified deliverable_name: document_title, concise executive_summary, 3-6 "
+                "concrete sections with actionable frameworks/tables/templates, and a 4-8 step "
+                "action_checklist so the user can finish this deliverable at work right away."
+            ),
+            constraints=[
+                (
+                    "NEVER invent fake company revenue, confidential internal budgets, or "
+                    "non-existent employer records. Wherever real company-specific numbers are "
+                    "needed, use clear bracketed placeholders (e.g. [Nhập số liệu thực tế] or "
+                    "[Insert actual figure])."
+                ),
+                "Tailor every framework and KPI strictly to target_role and career_taxonomy_path.",
+                build_language_constraint(
+                    payload.language,
+                    domain=(
+                        "deliverable draft (document_title, executive_summary, section headings, "
+                        "section content, and action_checklist)"
+                    ),
+                ),
+            ],
+            output_schema=DeliverableDraftLLMOutput.model_json_schema(),
+            validation=[
+                "sections must contain at least 3 detailed, practical sections.",
+                "action_checklist must contain at least 3 concrete execution steps.",
+                "Every text field must strictly match output_language.",
+            ],
+        )
+
+        gateway_res = await self._ai_gateway.execute(
+            db,
+            user_id=user.id,
+            feature=AIFeature.DELIVERABLE_DRAFT,
+            prompt_spec=prompt_spec,
+            response_schema=DeliverableDraftLLMOutput,
+        )
+        draft = gateway_res.data
+
+        is_vi = payload.language == OutputLanguage.VI
+        checklist_title = "Danh sách bước thực hiện" if is_vi else "Execution Checklist"
+        md_lines = [
+            f"# {draft.document_title}",
+            "",
+            f"> {milestone.quarter.value} · {'Tháng' if is_vi else 'Month'} {milestone.month} | "
+            f"{roadmap.current_role} → {roadmap.target_role}",
+            "",
+            draft.executive_summary,
+            "",
+        ]
+        for sec in draft.sections:
+            md_lines.extend([f"## {sec.heading}", "", sec.content, ""])
+        md_lines.extend([f"## {checklist_title}", ""])
+        for step in draft.action_checklist:
+            md_lines.append(f"- [ ] {step}")
+
+        await AuditService.log_event(
+            db,
+            action="career.deliverable_drafted",
+            resource_type="career_roadmap",
+            user_id=user.id,
+            resource_id=roadmap.id,
+            ip_address=ip_address,
+            user_agent=user_agent,
+            metadata={
+                "milestone_index": payload.index,
+                "month": milestone.month,
+                "language": payload.language.value,
+                "model_used": gateway_res.model,
+            },
+        )
+        await db.commit()
+
+        return DeliverableDraftResponse(
+            roadmap_id=roadmap.id,
+            milestone_index=payload.index,
+            month=milestone.month,
+            quarter=RoadmapQuarter(milestone.quarter.value),
+            milestone_title=milestone.title,
+            deliverable_name=milestone.deliverable,
+            document_title=draft.document_title,
+            executive_summary=draft.executive_summary,
+            sections=draft.sections,
+            action_checklist=draft.action_checklist,
+            markdown_content="\n".join(md_lines),
+            language=payload.language,
+            model_used=gateway_res.model,
+            latency_ms=gateway_res.latency_ms,
+        )
 
     @staticmethod
     def _map_roadmap(row: CareerRoadmap) -> CareerRoadmapResponse:

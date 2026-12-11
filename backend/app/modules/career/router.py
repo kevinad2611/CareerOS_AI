@@ -11,6 +11,7 @@ from app.core.security import AuthenticatedUser, get_current_user
 from app.modules.auth.service import AuthService
 from app.modules.career.schemas import (
     CareerRoadmapRequest,
+    DeliverableDraftRequest,
     MilestoneToggleRequest,
     SkillGapRequest,
 )
@@ -44,7 +45,7 @@ async def generate_roadmap(
     return build_success_envelope(result.model_dump(mode="json"), request.state.request_id)
 
 
-@router.post("/skill-gap", dependencies=[Depends(ai_career_rate_limit), Depends(require_ai_quota)])
+@router.post("/skill-gap", dependencies=[Depends(ai_career_rate_limit)])
 async def analyze_skill_gap(
     payload: SkillGapRequest,
     request: Request,
@@ -93,3 +94,27 @@ async def toggle_roadmap_milestone(
         completed=payload.completed,
     )
     return build_success_envelope(updated.model_dump(mode="json"), request.state.request_id)
+
+
+@router.post(
+    "/roadmap/{roadmap_id}/draft-deliverable",
+    dependencies=[Depends(ai_career_rate_limit), Depends(require_ai_quota)],
+)
+async def draft_milestone_deliverable(
+    roadmap_id: uuid.UUID,
+    payload: DeliverableDraftRequest,
+    request: Request,
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    service: Annotated[CareerService, Depends(get_career_service)],
+) -> dict[str, object]:
+    user = await AuthService.get_user_by_supabase_uid(db, current_user.user_id)
+    result = await service.draft_milestone_deliverable(
+        db,
+        user,
+        roadmap_id=roadmap_id,
+        payload=payload,
+        ip_address=request.client.host if request.client else None,
+        user_agent=request.headers.get("user-agent"),
+    )
+    return build_success_envelope(result.model_dump(mode="json"), request.state.request_id)

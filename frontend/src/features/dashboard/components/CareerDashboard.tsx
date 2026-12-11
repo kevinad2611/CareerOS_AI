@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, Circle, ExternalLink, Globe, Sparkles, Upload } from "lucide-react";
+import { CheckCircle2, Circle, FileSearch, Globe, Sparkles, Upload } from "lucide-react";
 import Link from "next/link";
 import { QuotaBanner } from "@/components/shared/QuotaBanner";
 import { UserAvatar } from "@/components/shared/UserAvatar";
@@ -39,10 +39,19 @@ export function CareerDashboard() {
     resumes?.some((item) => typeof item.latest_ats_score === "number"),
   );
   const hasCareerPlan = Boolean(career?.latest_roadmap || career?.latest_skill_gap);
+  const publishedPortfolios = (portfolios ?? []).filter((p) => p.is_published);
   const publishedPortfolio =
-    portfolios?.find((p) => p.is_published && (p.language ?? p.content.language) === locale) ??
-    portfolios?.find((p) => p.is_published) ??
+    publishedPortfolios.find((p) => (p.language ?? p.content.language) === locale) ??
+    publishedPortfolios[0] ??
     null;
+  const hasViPortfolio = publishedPortfolios.some((p) => (p.language ?? p.content.language) === "vi");
+  const hasEnPortfolio = publishedPortfolios.some((p) => (p.language ?? p.content.language) === "en");
+  const missingPortfolioLang: "VI" | "EN" | null =
+    publishedPortfolio && (!hasViPortfolio || !hasEnPortfolio)
+      ? !hasEnPortfolio
+        ? "EN"
+        : "VI"
+      : null;
   const taxonomyBreadcrumb = getTaxonomyBreadcrumb(
     profile?.industry_group_code,
     profile?.industry_sector_code,
@@ -159,33 +168,42 @@ export function CareerDashboard() {
 
       <Card className="border-primary/20 bg-primary-soft/50">
         <CardContent className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <Globe className="h-5 w-5 shrink-0 text-primary" />
-            <p className="text-sm text-foreground">
-              {publishedPortfolio
-                ? t.bottomCta.publishedText(publishedPortfolio.slug)
-                : t.bottomCta.unpublishedText}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            {publishedPortfolio ? (
+          {!publishedPortfolio ? (
+            <>
+              <div className="flex items-center gap-3">
+                <Globe className="h-5 w-5 shrink-0 text-primary" />
+                <p className="text-sm text-foreground">{t.bottomCta.unpublishedText}</p>
+              </div>
               <Button size="sm" asChild>
-                <Link
-                  href={`/p/${publishedPortfolio.slug}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {t.bottomCta.viewPublic}
-                  <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
-                </Link>
+                <Link href="/portfolio">{t.bottomCta.openGenerator}</Link>
               </Button>
-            ) : null}
-            <Button size="sm" variant="outline" asChild>
-              <Link href="/portfolio">
-                {publishedPortfolio ? t.bottomCta.editPortfolio : t.bottomCta.openGenerator}
-              </Link>
-            </Button>
-          </div>
+            </>
+          ) : missingPortfolioLang && sub?.entitlements?.bilingual_portfolio ? (
+            <>
+              <div className="flex items-center gap-3">
+                <Globe className="h-5 w-5 shrink-0 text-primary" />
+                <p className="text-sm font-medium text-foreground">
+                  {t.bottomCta.missingLangTitle(missingPortfolioLang)}
+                </p>
+              </div>
+              <Button size="sm" asChild>
+                <Link href="/portfolio">{t.bottomCta.missingLangCta(missingPortfolioLang)}</Link>
+              </Button>
+            </>
+          ) : (
+            <>
+              <div className="flex items-start gap-3">
+                <FileSearch className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+                <div>
+                  <p className="text-sm font-semibold text-foreground">{t.bottomCta.jdMatchTitle}</p>
+                  <p className="text-xs text-text-secondary">{t.bottomCta.jdMatchSubtitle}</p>
+                </div>
+              </div>
+              <Button size="sm" className="shrink-0" asChild>
+                <Link href="/resume?tab=jd-match">{t.bottomCta.jdMatchCta}</Link>
+              </Button>
+            </>
+          )}
         </CardContent>
       </Card>
     </div>

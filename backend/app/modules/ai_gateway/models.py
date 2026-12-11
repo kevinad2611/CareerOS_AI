@@ -12,6 +12,13 @@ class AIUsageLog(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     __tablename__ = "ai_usage_logs"
     __table_args__ = (
         Index("idx_ai_usage_user_month_status", "user_id", "billing_month", "status"),
+        Index(
+            "idx_ai_usage_user_month_billable",
+            "user_id",
+            "billing_month",
+            "status",
+            "billable",
+        ),
         Index("idx_ai_usage_created", "created_at"),
     )
 
@@ -56,4 +63,10 @@ class AIUsageLog(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     latency_ms: Mapped[int] = mapped_column(Integer, nullable=False)
     status: Mapped[str] = mapped_column(String(24), nullable=False)
     billing_month: Mapped[str] = mapped_column(String(7), nullable=False)
+    billable: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=True,
+        server_default=text("true"),
+    )
     error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)

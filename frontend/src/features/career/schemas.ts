@@ -61,8 +61,31 @@ export const careerInputFormSchema = z.object({
   target_role: z.string().trim().min(2, "Vui lòng nhập vị trí mục tiêu.").max(120),
 });
 
+export const deliverableDraftSectionSchema = z.object({
+  heading: z.string(),
+  content: z.string(),
+});
+
+export const deliverableDraftResponseSchema = z.object({
+  roadmap_id: z.string(),
+  milestone_index: z.number().int(),
+  month: z.number().int(),
+  quarter: quarterSchema,
+  milestone_title: z.string(),
+  deliverable_name: z.string(),
+  document_title: z.string(),
+  executive_summary: z.string(),
+  sections: z.array(deliverableDraftSectionSchema),
+  action_checklist: z.array(z.string()),
+  markdown_content: z.string(),
+  language: z.enum(["vi", "en"]),
+  model_used: z.string(),
+  latency_ms: z.number().int(),
+});
+
 export type RoadmapMilestone = z.infer<typeof roadmapMilestoneSchema>;
 export type CertificationSuggestion = z.infer<typeof certificationSuggestionSchema>;
 export type CareerRoadmap = z.infer<typeof careerRoadmapResponseSchema>;
 export type SkillGapAnalysis = z.infer<typeof skillGapResponseSchema>;
 export type CareerState = z.infer<typeof careerStateResponseSchema>;
+export type DeliverableDraftResponse = z.infer<typeof deliverableDraftResponseSchema>;

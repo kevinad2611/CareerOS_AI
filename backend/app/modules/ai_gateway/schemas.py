@@ -8,7 +8,9 @@ from pydantic import BaseModel
 
 class AIFeature(StrEnum):
     RESUME_ATS_ANALYSIS = "resume_ats_analysis"
+    RESUME_JD_MATCH = "resume_jd_match"
     CAREER_ROADMAP = "career_roadmap"
+    DELIVERABLE_DRAFT = "deliverable_draft"
     PORTFOLIO_GENERATION = "portfolio_generation"
     CV_REWRITE = "cv_rewrite"
     SKILL_GAP_ANALYSIS = "skill_gap_analysis"

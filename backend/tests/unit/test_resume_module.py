@@ -517,3 +517,102 @@ async def test_generate_from_profile_rejects_empty_profile_422(client: AsyncClie
         )
     assert resp.status_code == 422
     assert resp.json()["error"]["code"] == "PROFILE_DATA_INSUFFICIENT"
+
+
+async def test_match_resume_with_jd_returns_score_keywords_and_rewrites(
+    client: AsyncClient,
+) -> None:
+    user_id = uuid.uuid4()
+    supabase_uid = uuid.uuid4()
+    resume_id = uuid.uuid4()
+    user = User(
+        id=user_id,
+        supabase_uid=supabase_uid,
+        email="jd@careeros.ai",
+        full_name="Trần Mạnh Hùng",
+        user_class="it_manager",
+        is_active=True,
+    )
+    resume = Resume(
+        id=resume_id,
+        user_id=user_id,
+        file_name="CV_ATS_Tran_Manh_Hung_EN.pdf",
+        file_url="https://cdn.careeros.ai/resumes/cv.pdf",
+        r2_object_key="resumes/u1/r1.pdf",
+        mime_type="application/pdf",
+        file_size_bytes=52000,
+        parsed_text="Managed Microsoft 365, Azure AD, Cisco Networking, and Power BI dashboards.",
+        parsed_sections={"experience": "Managed Microsoft 365 and Cisco networks."},
+        parse_status="parsed",
+        created_at=datetime.now(UTC),
+        updated_at=datetime.now(UTC),
+    )
+
+    mock_db = MagicMock()
+    mock_db.scalar = AsyncMock(side_effect=[user, resume])
+    mock_db.add = MagicMock()
+    mock_db.flush = AsyncMock()
+    mock_db.commit = AsyncMock()
+
+    jd_payload = {
+        "match_score": 78,
+        "summary": (
+            "CV phù hợp tốt về hạ tầng Microsoft 365 và mạng Cisco, cần làm rõ ITIL và ngân sách."
+        ),
+        "matched_keywords": ["Microsoft 365", "Azure AD", "Cisco Networking", "Power BI"],
+        "missing_keywords": ["ITIL v4", "IT Budget Management", "ISO 27001"],
+        "rewrite_suggestions": [
+            {
+                "section": "Kinh nghiệm làm việc",
+                "current_excerpt": "Managed Microsoft 365, Azure AD, and Cisco networks.",
+                "suggested_rewrite": (
+                    "Quản trị tập trung Microsoft 365, Azure AD và hạ tầng mạng Cisco "
+                    "theo quy trình vận hành chuẩn hóa và kiểm soát bảo mật đầu cuối."
+                ),
+                "reason": "Nhấn mạnh quy trình vận hành và bảo mật sát yêu cầu JD.",
+            },
+            {
+                "section": "Tóm tắt chuyên môn",
+                "current_excerpt": "Managed Microsoft 365 and Power BI dashboards.",
+                "suggested_rewrite": (
+                    "Chuyên viên hạ tầng CNTT giàu kinh nghiệm vận hành Microsoft 365 và "
+                    "xây dựng báo cáo KPI vận hành trên Power BI cho cấp quản lý."
+                ),
+                "reason": "Tăng mức độ liên kết với vai trò quản trị vận hành CNTT trong JD.",
+            },
+        ],
+    }
+    fake_ai = FakeProvider(AIProviderName.OPENAI, jd_payload)
+    gateway = AIGatewayService(
+        providers={
+            AIProviderName.OPENAI: fake_ai,
+            AIProviderName.ANTHROPIC: fake_ai,
+            AIProviderName.GOOGLE: fake_ai,
+            AIProviderName.OLLAMA: fake_ai,
+        }
+    )
+
+    app.dependency_overrides[get_db] = lambda: mock_db
+    app.dependency_overrides[get_resume_service] = lambda: ResumeService(
+        storage_client=MagicMock(),
+        ai_gateway=gateway,
+    )
+
+    resp = await client.post(
+        "/api/v1/resume/match-jd",
+        headers={"Authorization": f"Bearer {_make_jwt(str(supabase_uid))}"},
+        json={
+            "resume_id": str(resume_id),
+            "job_title": "IT Manager",
+            "job_description": (
+                "We are looking for an IT Manager experienced in Microsoft 365, Azure AD, "
+                "Cisco Networking, ITIL v4 governance, ISO 27001 compliance, and IT budgeting."
+            ),
+            "language": "vi",
+        },
+    )
+    assert resp.status_code == 200
+    body = resp.json()["data"]
+    assert body["match_score"] == 78
+    assert "ITIL v4" in body["missing_keywords"]
+    assert len(body["rewrite_suggestions"]) == 2

@@ -70,6 +70,7 @@ class AIGatewayService:
         feature: AIFeature,
         prompt_spec: PromptSpec,
         response_schema: type[T],
+        billable: bool = True,
     ) -> GatewayResponse[T]:
         system_prompt, user_prompt = PromptBuilder.build(prompt_spec)
         route = ModelRouter.resolve(feature)
@@ -116,6 +117,7 @@ class AIGatewayService:
                         fallback_used=is_fallback,
                         billing_month=billing_month,
                         overall_start=overall_start,
+                        billable=billable,
                     )
                 except AIProviderError as exc:
                     last_error_code = exc.code
@@ -167,6 +169,7 @@ class AIGatewayService:
                 latency_ms=total_latency_ms,
                 status="failed",
                 billing_month=billing_month,
+                billable=False,
                 error_code=last_error_code,
             )
         )
@@ -200,6 +203,7 @@ class AIGatewayService:
         fallback_used: bool,
         billing_month: str,
         overall_start: float,
+        billable: bool = True,
     ) -> GatewayResponse[T]:
         total_tokens = call_result.prompt_tokens + call_result.completion_tokens
         cost = _estimate_cost(
@@ -224,6 +228,7 @@ class AIGatewayService:
                 latency_ms=latency_ms,
                 status="succeeded",
                 billing_month=billing_month,
+                billable=billable,
             )
         )
         await db.flush()

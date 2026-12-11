@@ -229,3 +229,43 @@ class ResumeGenerateFromProfileResponse(BaseModel):
     model_used: str
     latency_ms: int
     created_at: datetime
+
+
+class ResumeJDMatchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    resume_id: uuid.UUID
+    job_title: str | None = Field(default=None, max_length=160)
+    job_description: str = Field(..., min_length=40, max_length=12000)
+    language: OutputLanguage = OutputLanguage.VI
+
+
+class JDRewriteSuggestion(BaseModel):
+    section: str = Field(..., min_length=2, max_length=80)
+    current_excerpt: str = Field(..., min_length=5, max_length=500)
+    suggested_rewrite: str = Field(..., min_length=10, max_length=700)
+    reason: str = Field(..., min_length=5, max_length=400)
+
+
+class JDMatchLLMOutput(BaseModel):
+    """Strict output schema for JD-specific CV compatibility scoring."""
+
+    match_score: int = Field(..., ge=0, le=100)
+    summary: str = Field(..., min_length=20, max_length=1200)
+    matched_keywords: list[str] = Field(default_factory=list, max_length=50)
+    missing_keywords: list[str] = Field(default_factory=list, max_length=50)
+    rewrite_suggestions: list[JDRewriteSuggestion] = Field(..., min_length=2, max_length=8)
+
+
+class ResumeJDMatchResponse(BaseModel):
+    resume_id: uuid.UUID
+    file_name: str
+    job_title: str | None = None
+    match_score: int
+    summary: str
+    matched_keywords: list[str]
+    missing_keywords: list[str]
+    rewrite_suggestions: list[JDRewriteSuggestion]
+    language: OutputLanguage
+    model_used: str
+    latency_ms: int

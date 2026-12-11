@@ -2,7 +2,7 @@ import type { Locale } from "../types";
 
 export const profileDict = {
   vi: {
-    pageTitle: "Hồ sơ sự nghiệp (User Profile)",
+    pageTitle: "Hồ sơ sự nghiệp",
     pageSubtitle:
       "Chuẩn hóa thông tin cá nhân, kinh nghiệm, học vấn, kỹ năng và chứng chỉ để AI chấm ATS và tạo Portfolio chính xác nhất.",
     completenessLabel: "Độ hoàn thiện hồ sơ",
@@ -20,7 +20,7 @@ export const profileDict = {
     },
     avatar: {
       title: "Ảnh đại diện hồ sơ",
-      subtitle: "Hiển thị đồng bộ trên Dashboard, báo cáo phân tích CV, Portfolio Website và PDF A4.",
+      subtitle: "Hiển thị đồng bộ trên Tổng quan, báo cáo phân tích CV, Website Portfolio và PDF A4.",
       uploadCta: "Tải ảnh đại diện",
       changeCta: "Đổi ảnh đại diện",
       removeCta: "Xóa ảnh",
@@ -35,18 +35,18 @@ export const profileDict = {
     },
     personal: {
       fullName: "Họ và tên",
-      title: "Chức danh hiển thị (Headline)",
+      title: "Chức danh hiển thị",
       titlePlaceholder: "VD: Senior IT Infrastructure & Cloud Security Engineer",
       userClass: "Nhóm nghề nghiệp",
       currentRole: "Vị trí hiện tại",
-      currentRolePlaceholder: "VD: IT Support Specialist",
+      currentRolePlaceholder: "VD: Chuyên viên Hỗ trợ CNTT / IT Support Specialist",
       targetRole: "Vị trí mục tiêu",
-      targetRolePlaceholder: "VD: Cloud Security Engineer",
+      targetRolePlaceholder: "VD: Trưởng phòng CNTT / Cloud Security Engineer",
       location: "Địa điểm làm việc",
       locationPlaceholder: "TP. Hồ Chí Minh, Việt Nam",
-      linkedin: "LinkedIn URL",
-      github: "GitHub URL",
-      bio: "Giới thiệu bản thân (Bio)",
+      linkedin: "Liên kết LinkedIn",
+      github: "Liên kết GitHub",
+      bio: "Giới thiệu bản thân",
       bioPlaceholder: "Tóm tắt kinh nghiệm nổi bật, lĩnh vực chuyên sâu và mục tiêu nghề nghiệp...",
     },
     experiences: {

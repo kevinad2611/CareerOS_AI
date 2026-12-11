@@ -18,6 +18,7 @@ from app.modules.auth.models import User
 from app.modules.portfolio.models import Portfolio
 from app.modules.portfolio.pdf_qr import generate_portfolio_pdf, generate_qr_code_png
 from app.modules.portfolio.schemas import (
+    CustomDomainUpdateRequest,
     PortfolioContentLLMOutput,
     PortfolioGenerateRequest,
     PortfolioResponse,
@@ -26,6 +27,7 @@ from app.modules.portfolio.schemas import (
 )
 from app.modules.profile.service import ProfileService
 from app.modules.profile.taxonomy import format_taxonomy_path
+from app.modules.subscription.quota import get_user_tier_and_entitlements
 
 _TEMPLATE_GUIDANCE: dict[PortfolioTemplate, str] = {
     PortfolioTemplate.IT_PROFESSIONAL: (
@@ -132,6 +134,26 @@ class PortfolioService:
                 Portfolio.deleted_at.is_(None),
             )
         )
+
+        if existing_for_lang is None:
+            existing_other_lang = await db.scalar(
+                select(Portfolio.id).where(
+                    Portfolio.user_id == user.id,
+                    Portfolio.language != lang.value,
+                    Portfolio.deleted_at.is_(None),
+                )
+            )
+            if existing_other_lang is not None:
+                _, entitlements = await get_user_tier_and_entitlements(db, user.id)
+                if not entitlements.bilingual_portfolio:
+                    raise AppException(
+                        code="FEATURE_REQUIRES_PREMIUM",
+                        message=(
+                            "Xuất bản đồng thời 2 phiên bản Portfolio VI & EN độc lập là quyền "
+                            "lợi của Gói Premium Tháng (99.000 VNĐ/30 ngày)."
+                        ),
+                        status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                    )
 
         explicit_slug = payload.slug is not None
         if explicit_slug:
@@ -261,7 +283,8 @@ class PortfolioService:
             avatar_bytes=avatar_bytes,
             taxonomy_path=taxonomy_path,
         )
-        qr_bytes = generate_qr_code_png(portfolio_url)
+        qr_tracking_url = f"{portfolio_url}?src=qr"
+        qr_bytes = generate_qr_code_png(qr_tracking_url)
 
         pdf_url = self._storage.upload_bytes(
             object_key=f"portfolios/{user.id}/{portfolio_id}/portfolio-{lang.value}.pdf",
@@ -339,10 +362,77 @@ class PortfolioService:
         ).all()
         return [self._map_portfolio(row) for row in rows]
 
+    async def update_custom_domain(
+        self,
+        db: AsyncSession,
+        user: User,
+        portfolio_id: uuid.UUID,
+        payload: CustomDomainUpdateRequest,
+        *,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+    ) -> PortfolioResponse:
+        _, entitlements = await get_user_tier_and_entitlements(db, user.id)
+        if not entitlements.custom_domain:
+            raise AppException(
+                code="FEATURE_REQUIRES_PREMIUM",
+                message=(
+                    "Gắn Tên miền riêng (Custom Domain) là quyền lợi của "
+                    "Gói Premium Tháng (99.000 VNĐ/30 ngày)."
+                ),
+                status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            )
+
+        portfolio = await db.scalar(
+            select(Portfolio).where(
+                Portfolio.id == portfolio_id,
+                Portfolio.user_id == user.id,
+                Portfolio.deleted_at.is_(None),
+            )
+        )
+        if portfolio is None:
+            raise AppException(
+                code="PORTFOLIO_NOT_FOUND",
+                message="Portfolio was not found.",
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+
+        if payload.custom_domain is not None:
+            conflict = await db.scalar(
+                select(Portfolio.id).where(
+                    Portfolio.custom_domain == payload.custom_domain,
+                    Portfolio.id != portfolio.id,
+                    Portfolio.deleted_at.is_(None),
+                )
+            )
+            if conflict is not None:
+                raise AppException(
+                    code="CUSTOM_DOMAIN_TAKEN",
+                    message="This custom domain is already linked to another portfolio.",
+                    status_code=status.HTTP_409_CONFLICT,
+                )
+
+        portfolio.custom_domain = payload.custom_domain
+        portfolio.updated_at = datetime.now(UTC)
+        await AuditService.log_event(
+            db,
+            action="portfolio.custom_domain_updated",
+            resource_type="portfolio",
+            user_id=user.id,
+            resource_id=portfolio.id,
+            ip_address=ip_address,
+            user_agent=user_agent,
+            metadata={"custom_domain": payload.custom_domain},
+        )
+        await db.commit()
+        return self._map_portfolio(portfolio)
+
     async def get_public_portfolio(
         self,
         db: AsyncSession,
         slug: str,
+        *,
+        source: str | None = None,
     ) -> PublicPortfolioResponse:
         portfolio = await db.scalar(
             select(Portfolio).where(
@@ -357,6 +447,15 @@ class PortfolioService:
                 message="Portfolio was not found.",
                 status_code=status.HTTP_404_NOT_FOUND,
             )
+
+        normalized_source = (source or "").strip().lower()
+        if normalized_source != "meta":
+            now = datetime.now(UTC)
+            portfolio.view_count = int(getattr(portfolio, "view_count", 0) or 0) + 1
+            if normalized_source == "qr":
+                portfolio.qr_scan_count = int(getattr(portfolio, "qr_scan_count", 0) or 0) + 1
+            portfolio.last_viewed_at = now
+            await db.commit()
 
         user = await db.scalar(select(User).where(User.id == portfolio.user_id))
         if user is None:
@@ -407,6 +506,7 @@ class PortfolioService:
             template=PortfolioTemplate(portfolio.template),
             slug=portfolio.slug,
             portfolio_url=portfolio.portfolio_url,
+            custom_domain=getattr(portfolio, "custom_domain", None),
             pdf_url=portfolio.pdf_url,
             qr_url=portfolio.qr_url,
             content=content,
@@ -435,6 +535,10 @@ class PortfolioService:
             portfolio_url=row.portfolio_url,
             pdf_url=row.pdf_url,
             qr_url=row.qr_url,
+            custom_domain=getattr(row, "custom_domain", None),
+            view_count=int(getattr(row, "view_count", 0) or 0),
+            qr_scan_count=int(getattr(row, "qr_scan_count", 0) or 0),
+            last_viewed_at=getattr(row, "last_viewed_at", None),
             content=content,
             is_published=row.is_published,
             model_used=row.model_used,

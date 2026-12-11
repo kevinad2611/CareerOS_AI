@@ -22,6 +22,7 @@ from app.modules.portfolio.router import ai_portfolio_rate_limit, get_portfolio_
 from app.modules.portfolio.schemas import PortfolioContentLLMOutput, PortfolioTemplate
 from app.modules.portfolio.service import PortfolioService
 from app.modules.profile.schemas import ProfileResponse, SkillItem, SkillProficiency
+from app.modules.subscription.models import Subscription
 from app.modules.subscription.quota import require_ai_quota
 
 
@@ -260,8 +261,8 @@ async def test_fr019_generate_all_4_templates_returns_urls(
     )
 
     mock_db = MagicMock()
-    # 1: get_user_by_supabase_uid, 2: existing_for_lang, 3: existing_by_slug
-    mock_db.scalar = AsyncMock(side_effect=[user, None, None])
+    # 1: get_user_by_supabase_uid, 2: existing_for_lang, 3: existing_other_lang, 4: existing_by_slug
+    mock_db.scalar = AsyncMock(side_effect=[user, None, None, None])
     mock_db.add = MagicMock()
     mock_db.flush = AsyncMock()
     mock_db.commit = AsyncMock()
@@ -346,9 +347,22 @@ async def test_fr019_separate_vi_and_en_slug_collision_and_public_alternate_link
         updated_at=datetime.now(UTC),
     )
 
-    # Attempting to reuse own VI slug for EN version returns 409
+    premium_sub = Subscription(
+        id=uuid.uuid4(),
+        user_id=current_user_id,
+        plan="premium",
+        billing_tier="monthly_premium",
+        status="active",
+        ai_quota_limit=None,
+        started_at=datetime.now(UTC),
+        expires_at=datetime.now(UTC) + timedelta(days=30),
+    )
+
+    # Attempting to reuse own VI slug for EN version returns 409 (for Monthly Premium user)
     mock_db = MagicMock()
-    mock_db.scalar = AsyncMock(side_effect=[current_user, None, own_vi_portfolio])
+    mock_db.scalar = AsyncMock(
+        side_effect=[current_user, None, own_vi_portfolio.id, premium_sub, own_vi_portfolio]
+    )
     app.dependency_overrides[get_db] = lambda: mock_db
     app.dependency_overrides[get_portfolio_service] = lambda: PortfolioService(
         storage_client=MagicMock()
@@ -404,6 +418,7 @@ async def test_fr019_separate_vi_and_en_slug_collision_and_public_alternate_link
 
     public_db = MagicMock()
     public_db.scalar = AsyncMock(side_effect=[en_portfolio, owner_user])
+    public_db.commit = AsyncMock()
     scalars_mock = MagicMock()
     scalars_mock.all.return_value = [en_portfolio, vi_sibling]
     public_db.scalars = AsyncMock(return_value=scalars_mock)
@@ -413,10 +428,111 @@ async def test_fr019_separate_vi_and_en_slug_collision_and_public_alternate_link
         "app.modules.portfolio.service.ProfileService.get_full_profile",
         new=AsyncMock(return_value=_sample_profile()),
     ):
-        public_resp = await client.get("/api/v1/portfolio/public/nguyen-van-a-en")
+        public_resp = await client.get("/api/v1/portfolio/public/nguyen-van-a-en?src=qr")
     assert public_resp.status_code == 200
     body = public_resp.json()["data"]
     assert body["slug"] == "nguyen-van-a-en"
     assert body["language"] == "en"
     assert body["location"] == "Ho Chi Minh City, Vietnam"
     assert body["alternate_slugs"] == {"en": "nguyen-van-a-en", "vi": "nguyen-van-a-vi"}
+    assert en_portfolio.view_count == 1
+    assert en_portfolio.qr_scan_count == 1
+
+
+async def test_p716_bilingual_and_custom_domain_require_monthly_premium(
+    client: AsyncClient,
+) -> None:
+    user_id = uuid.uuid4()
+    supabase_uid = uuid.uuid4()
+    user = User(
+        id=user_id,
+        supabase_uid=supabase_uid,
+        email="free@careeros.ai",
+        full_name="Free User",
+        user_class="engineer",
+        is_active=True,
+    )
+    job_hunt_sub = Subscription(
+        id=uuid.uuid4(),
+        user_id=user_id,
+        plan="premium",
+        billing_tier="job_hunt_pass",
+        status="active",
+        ai_quota_limit=None,
+        started_at=datetime.now(UTC),
+        expires_at=datetime.now(UTC) + timedelta(days=14),
+    )
+
+    # 1. Job-Hunt Pass user already has VI portfolio -> blocked from adding 2nd EN portfolio (402)
+    mock_db = MagicMock()
+    mock_db.scalar = AsyncMock(side_effect=[user, None, uuid.uuid4(), job_hunt_sub])
+    app.dependency_overrides[get_db] = lambda: mock_db
+    app.dependency_overrides[get_portfolio_service] = lambda: PortfolioService(
+        storage_client=MagicMock()
+    )
+    token = _make_jwt(str(supabase_uid))
+    resp = await client.post(
+        "/api/v1/portfolio/generate",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"template": "engineer", "slug": "free-user-en", "language": "en"},
+    )
+    assert resp.status_code == 402
+    assert resp.json()["error"]["code"] == "FEATURE_REQUIRES_PREMIUM"
+
+    # 2. Job-Hunt Pass user blocked from custom domain (402)
+    portfolio_id = uuid.uuid4()
+    mock_db2 = MagicMock()
+    mock_db2.scalar = AsyncMock(side_effect=[user, job_hunt_sub])
+    app.dependency_overrides[get_db] = lambda: mock_db2
+    domain_resp = await client.patch(
+        f"/api/v1/portfolio/{portfolio_id}/custom-domain",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"custom_domain": "portfolio.example.vn"},
+    )
+    assert domain_resp.status_code == 402
+    assert domain_resp.json()["error"]["code"] == "FEATURE_REQUIRES_PREMIUM"
+
+    # 3. Monthly Premium user can attach custom domain (200)
+    monthly_sub = Subscription(
+        id=uuid.uuid4(),
+        user_id=user_id,
+        plan="premium",
+        billing_tier="monthly_premium",
+        status="active",
+        ai_quota_limit=None,
+        started_at=datetime.now(UTC),
+        expires_at=datetime.now(UTC) + timedelta(days=30),
+    )
+    portfolio_row = Portfolio(
+        id=portfolio_id,
+        user_id=user_id,
+        language="vi",
+        template="engineer",
+        slug="pro-user-vi",
+        portfolio_url="https://careeros.ai/p/pro-user-vi",
+        pdf_url="https://cdn.careeros.ai/p.pdf",
+        qr_url="https://cdn.careeros.ai/q.png",
+        content=_sample_portfolio_content("vi"),
+        is_published=True,
+        model_used="claude",
+        view_count=12,
+        qr_scan_count=4,
+        created_at=datetime.now(UTC),
+        updated_at=datetime.now(UTC),
+    )
+    mock_db3 = MagicMock()
+    mock_db3.scalar = AsyncMock(side_effect=[user, monthly_sub, portfolio_row, None])
+    mock_db3.add = MagicMock()
+    mock_db3.flush = AsyncMock()
+    mock_db3.commit = AsyncMock()
+    app.dependency_overrides[get_db] = lambda: mock_db3
+
+    ok_resp = await client.patch(
+        f"/api/v1/portfolio/{portfolio_id}/custom-domain",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"custom_domain": "https://portfolio.example.vn/"},
+    )
+    assert ok_resp.status_code == 200
+    assert ok_resp.json()["data"]["custom_domain"] == "portfolio.example.vn"
+    assert ok_resp.json()["data"]["view_count"] == 12
+    assert ok_resp.json()["data"]["qr_scan_count"] == 4

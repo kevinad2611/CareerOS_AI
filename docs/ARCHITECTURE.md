@@ -302,6 +302,7 @@ Response thành công trả JSON envelope `{ "data": ..., "meta": { "request_id"
 | `POST /api/v1/resume/upload` | Core OpenAPI v1.0 | Bearer JWT | `201`, `400`, `401`, `413`, `422` |
 | `POST /api/v1/resume/analyze` | Core OpenAPI v1.0 | Bearer JWT + AI Quota | `200`, `401`, `402`, `404`, `422`, `429`, `503` |
 | `POST /api/v1/resume/generate-from-profile` | Supporting (ATS CV Builder) | Bearer JWT + AI Quota | `201`, `401`, `402`, `422`, `429`, `503` |
+| `POST /api/v1/resume/match-jd` | Supporting (CV-vs-JD Match) | Bearer JWT + AI Quota | `200`, `401`, `402`, `404`, `422`, `429`, `503` |
 | `GET /api/v1/resume` | Supporting | Bearer JWT | `200`, `401` |
 | `GET /api/v1/resume/{resume_id}` | Supporting | Bearer JWT | `200`, `401`, `404` |
 
@@ -333,6 +334,9 @@ Response thành công trả JSON envelope `{ "data": ..., "meta": { "request_id"
   - Request: `{ "target_role": "IT Manager", "language": "vi" | "en", "include_avatar": false }` (mặc định `language = "vi"`, `include_avatar = false` theo chuẩn ATS quốc tế; trả `422 PROFILE_DATA_INSUFFICIENT` nếu hồ sơ chưa có dữ liệu)
   - Engine chống ảo giác 3 lớp + **Zero Mixed-Language Repair Gate** (`backend/app/modules/resume/cv_builder.py`): khóa cứng ngày tháng/liên hệ từ DB theo `source_index`, neo kỹ năng theo `source_index` (`GeneratedCVSkillItemDraft`) để AI dịch chuẩn 100% `VI|EN` mà vẫn chặn kỹ năng bịa đặt + tự khử trùng lặp, quét loại bỏ số liệu ảo không có trong hồ sơ, tự động phát hiện (`find_mixed_language_leaks`) & dịch sửa (`LanguageRepairLLMOutput` + `apply_language_repairs`) mọi ký tự/câu rò rỉ ngôn ngữ, xuất đồng thời **PDF A4 1 cột căn lề trái (`fpdf2`, `align="L"`)** + **Word `.docx` (`python-docx`)** lưu lên R2 (hoặc `.local_storage/` ở dev) và tạo bản ghi `resumes` (`parse_status = "parsed"`) để chấm điểm ATS ngay.
   - Response `201`: `{ "data": { "resume_id": "uuid", "file_name": "CV_ATS_..._VI.pdf", "pdf_url": "...", "docx_url": "...", "language": "vi", "include_avatar": false, "cv_document": {...}, "ats_checklist": [...], "grounding_report": { "strict_grounding_passed": true, "verified_facts_count": 12, "filtered_unverified_skills": [], "unverified_numbers_detected": [], "omitted_empty_sections": [], "language_purity_passed": true, "repaired_mixed_language_fields": [] }, "model_used": "...", "latency_ms": 2100 } }`
+- **`POST /api/v1/resume/match-jd`**
+  - Request: `{ "resume_id": "uuid", "job_title": "IT Manager", "job_description": "...", "language": "vi" | "en" }` (`job_description` tối thiểu 40 ký tự)
+  - Response `200`: `{ "data": { "resume_id": "uuid", "file_name": "...", "match_score": 78, "summary": "...", "matched_keywords": [...], "missing_keywords": [...], "rewrite_suggestions": [{ "section": "...", "current_excerpt": "...", "suggested_rewrite": "...", "reason": "..." }], "language": "vi", "model_used": "...", "latency_ms": 2400 } }`
 
 ### 4.4 Career Coach Module (`SF-04`)
 
@@ -342,6 +346,7 @@ Response thành công trả JSON envelope `{ "data": ..., "meta": { "request_id"
 | `POST /api/v1/career/skill-gap` | Core OpenAPI v1.0 | Bearer JWT + AI Quota | `200`, `401`, `402`, `422`, `429`, `503` |
 | `GET /api/v1/career/roadmap` | Supporting | Bearer JWT | `200`, `401` |
 | `PATCH /api/v1/career/roadmap/{roadmap_id}/milestones` | Supporting | Bearer JWT | `200`, `400`, `401`, `404` |
+| `POST /api/v1/career/roadmap/{roadmap_id}/draft-deliverable` | Supporting (Deliverable Draft) | Bearer JWT + AI Quota | `200`, `400`, `401`, `402`, `404`, `429`, `503` |
 
 - **`POST /api/v1/career/roadmap`**
   - Request: `{ "current_role": "IT Support", "target_role": "Cloud Security Engineer", "resume_id": "uuid-optional", "language": "vi" | "en", "industry_group_code": "tech-data", "industry_sector_code": "cybersecurity-fintech", "specialization_code": "information-security" }` (`language` mặc định `"vi"`; 3 mã ngành nghề tùy chọn, tự lấy từ `user_profiles` nếu bỏ trống, kiểm định hợp lệ phân cấp 3 cấp)
@@ -388,9 +393,10 @@ Response thành công trả JSON envelope `{ "data": ..., "meta": { "request_id"
 
 | Method & Path | Phân loại | Auth | Status Codes |
 | :--- | :--- | :--- | :--- |
-| `POST /api/v1/portfolio/generate` | Core OpenAPI v1.0 | Bearer JWT + AI Quota | `201`, `401`, `402`, `409`, `422`, `429`, `503` |
+| `POST /api/v1/portfolio/generate` | Core OpenAPI v1.0 | Bearer JWT + AI Quota + Entitlement | `201`, `401`, `402`, `409`, `422`, `429`, `503` |
+| `PATCH /api/v1/portfolio/{portfolio_id}/custom-domain` | Supporting (Portfolio Pro) | Bearer JWT + Monthly Premium | `200`, `401`, `402`, `404`, `409`, `422` |
 | `GET /api/v1/portfolio` | Supporting | Bearer JWT | `200`, `401` |
-| `GET /api/v1/portfolio/public/{slug}` | Supporting | Public | `200`, `404` |
+| `GET /api/v1/portfolio/public/{slug}?src=direct\|qr\|meta` | Supporting (Public + Analytics) | Public | `200`, `404` |
 
 - **`POST /api/v1/portfolio/generate`**
   - Request: `{ "template": "it_professional" | "data_analyst" | "engineer" | "manager", "slug": "nguyen-van-a-vi", "resume_id": "uuid-optional", "language": "vi" | "en" }` (`language` mặc định `"vi"`; nếu bỏ trống `slug`, backend tự sinh `{base}-vi` / `{base}-en` và upsert độc lập theo `(user_id, language)` — không ghi đè phiên bản ngôn ngữ kia; trả `409 SLUG_ALREADY_TAKEN` nếu cố dùng trùng slug của phiên bản còn lại).
@@ -419,14 +425,15 @@ Response thành công trả JSON envelope `{ "data": ..., "meta": { "request_id"
 | :--- | :--- | :--- | :--- |
 | `POST /api/v1/subscription/checkout` | Core OpenAPI v1.0 | Bearer JWT | `200`, `400`, `401`, `409`, `422` |
 | `GET /api/v1/subscription/status` | Core OpenAPI v1.0 | Bearer JWT | `200`, `401` |
+| `POST /api/v1/subscription/dev/complete-payment` | Supporting (Dev Sandbox Only) | Bearer JWT (`APP_ENV=development`) | `200`, `401`, `403`, `404` |
 | `POST /api/v1/subscription/webhook/vnpay` | Supporting | HMAC-SHA512 Signature | `200`, `400`, `403` |
 | `POST /api/v1/subscription/webhook/momo` | Supporting | HMAC-SHA256 Signature | `200`, `400`, `403` |
 
 - **`POST /api/v1/subscription/checkout`**
-  - Request: `{ "plan": "premium", "gateway": "vnpay" | "momo", "return_url": "https://careeros.ai/billing/result" }`
-  - Response `200`: `{ "data": { "payment_id": "uuid", "gateway": "vnpay", "amount": 99000, "currency": "VND", "checkout_url": "https://sandbox.vnpayment.vn/...", "expires_at": "..." } }`
+  - Request: `{ "plan": "premium", "billing_tier": "monthly_premium" | "job_hunt_pass", "gateway": "vnpay" | "momo", "return_url": "https://careeros.ai/billing/result" }` (cho phép `free -> job_hunt_pass`, `free -> monthly_premium`, và `job_hunt_pass -> monthly_premium`)
+  - Response `200`: `{ "data": { "payment_id": "uuid", "gateway": "vnpay", "billing_tier": "monthly_premium", "duration_days": 30, "amount": 99000, "currency": "VND", "checkout_url": "...", "sandbox_mode": false, "expires_at": "..." } }`
 - **`GET /api/v1/subscription/status`**
-  - Response `200`: `{ "data": { "plan": "free", "status": "active", "ai_quota_limit": 5, "ai_quota_used": 3, "ai_quota_remaining": 2, "billing_cycle_month": "2026-12", "started_at": "...", "expires_at": null } }`
+  - Response `200`: `{ "data": { "plan": "free", "billing_tier": "free" | "job_hunt_pass" | "monthly_premium", "status": "active", "ai_quota_limit": 5, "ai_quota_used": 3, "ai_quota_remaining": 2, "is_quota_enforced": true, "sandbox_mode": true, "days_remaining": null, "entitlements": { "unlimited_ai": false, "bilingual_portfolio": false, "custom_domain": false, "portfolio_analytics": false, "priority_ai_gateway": false, "max_portfolios": 1 }, "recent_ai_usage": [...], "recent_payments": [...] } }`
 
 ---
 
@@ -438,8 +445,8 @@ Response thành công trả JSON envelope `{ "data": ..., "meta": { "request_id"
 - **Semi-structured Data:** `JSONB` kèm `GIN` index khi cần tìm kiếm.
 - **Đồng bộ tên cột gốc DDD v1.0:** Giữ nguyên 100% các cột định nghĩa trong `04_DDD_CareerOS_AI_v1.0.md` và mở rộng các cột bổ trợ phục vụ thực thi production.
 
-### 5.2 Thứ tự Migration Alembic bắt buộc (10 bước)
-`001_users` -> `002_profiles` -> `003_resume` -> `004_portfolio` -> `005_career` -> `006_subscription` -> `007_audit` -> `008_profile_avatar` -> `009_career_taxonomy` -> `010_portfolio_language`
+### 5.2 Thứ tự Migration Alembic bắt buộc (11 bước)
+`001_users` -> `002_profiles` -> `003_resume` -> `004_portfolio` -> `005_career` -> `006_subscription` -> `007_audit` -> `008_profile_avatar` -> `009_career_taxonomy` -> `010_portfolio_language` -> `011_tiers_portfolio_analytics` (`subscriptions.billing_tier`, `ai_usage_logs.billable`, `portfolios.custom_domain/view_count/qr_scan_count/last_viewed_at`)
 
 ### 5.3 Chi tiết Schema 16 bảng
 

@@ -9,6 +9,9 @@ from app.core.i18n import OutputLanguage
 from app.modules.profile.schemas import CertificationItem, EducationItem, ExperienceItem
 
 _SLUG_REGEX = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+_DOMAIN_REGEX = re.compile(
+    r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$"
+)
 
 
 class PortfolioTemplate(StrEnum):
@@ -94,6 +97,30 @@ class PortfolioGenerateRequest(BaseModel):
         return cleaned
 
 
+class CustomDomainUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    custom_domain: str | None = Field(default=None, max_length=255)
+
+    @field_validator("custom_domain")
+    @classmethod
+    def normalize_domain(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        cleaned = v.strip().lower()
+        for prefix in ("https://", "http://"):
+            if cleaned.startswith(prefix):
+                cleaned = cleaned[len(prefix) :]
+        cleaned = cleaned.split("/", 1)[0].strip().rstrip(".")
+        if not cleaned:
+            return None
+        if not _DOMAIN_REGEX.match(cleaned):
+            raise ValueError(
+                "Invalid domain format. Example: portfolio.yourdomain.com"
+            )
+        return cleaned
+
+
 class PortfolioResponse(BaseModel):
     portfolio_id: uuid.UUID
     language: OutputLanguage = OutputLanguage.VI
@@ -102,6 +129,10 @@ class PortfolioResponse(BaseModel):
     portfolio_url: str
     pdf_url: str | None = None
     qr_url: str | None = None
+    custom_domain: str | None = None
+    view_count: int = 0
+    qr_scan_count: int = 0
+    last_viewed_at: datetime | None = None
     content: PortfolioContentLLMOutput
     is_published: bool
     model_used: str
@@ -124,6 +155,7 @@ class PublicPortfolioResponse(BaseModel):
     template: PortfolioTemplate
     slug: str
     portfolio_url: str
+    custom_domain: str | None = None
     pdf_url: str | None = None
     qr_url: str | None = None
     content: PortfolioContentLLMOutput

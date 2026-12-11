@@ -18,11 +18,25 @@ class ModelRouter:
                 fallback_model=settings.anthropic_model_primary,
                 timeout_seconds=timeout,
             ),
+            AIFeature.RESUME_JD_MATCH: ModelRoute(
+                primary_provider=AIProviderName.OPENAI,
+                primary_model=settings.openai_model_primary,
+                fallback_provider=AIProviderName.ANTHROPIC,
+                fallback_model=settings.anthropic_model_primary,
+                timeout_seconds=timeout,
+            ),
             AIFeature.CAREER_ROADMAP: ModelRoute(
                 primary_provider=AIProviderName.OPENAI,
                 primary_model=settings.openai_model_primary,
                 fallback_provider=AIProviderName.ANTHROPIC,
                 fallback_model=settings.anthropic_model_primary,
+                timeout_seconds=timeout,
+            ),
+            AIFeature.DELIVERABLE_DRAFT: ModelRoute(
+                primary_provider=AIProviderName.ANTHROPIC,
+                primary_model=settings.anthropic_model_primary,
+                fallback_provider=AIProviderName.OPENAI,
+                fallback_model=settings.openai_model_primary,
                 timeout_seconds=timeout,
             ),
             AIFeature.PORTFOLIO_GENERATION: ModelRoute(

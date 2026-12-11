@@ -1,10 +1,14 @@
 "use client";
 
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ApiClientError } from "@/lib/api-client";
 import { getBillingDict, useI18n } from "@/lib/i18n";
-import { createCheckoutSession, fetchSubscriptionStatus } from "../api";
+import {
+  createCheckoutSession,
+  devCompletePaymentRequest,
+  fetchSubscriptionStatus,
+} from "../api";
 
 export const SUBSCRIPTION_STATUS_QUERY_KEY = ["subscription-status"] as const;
 
@@ -25,6 +29,24 @@ export function useCheckoutMutation() {
     onSuccess: (data) => {
       toast.success(t.redirecting);
       window.location.assign(data.checkout_url);
+    },
+    onError: (error) => {
+      const msg = error instanceof ApiClientError ? error.message : t.checkoutError;
+      toast.error(msg, { duration: 6000 });
+    },
+  });
+}
+
+export function useDevCompletePaymentMutation() {
+  const queryClient = useQueryClient();
+  const { locale } = useI18n();
+  const t = getBillingDict(locale).toasts;
+
+  return useMutation({
+    mutationFn: devCompletePaymentRequest,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: SUBSCRIPTION_STATUS_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: ["portfolios"] });
     },
     onError: (error) => {
       const msg = error instanceof ApiClientError ? error.message : t.checkoutError;

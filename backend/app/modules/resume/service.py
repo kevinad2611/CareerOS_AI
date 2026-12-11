@@ -30,11 +30,14 @@ from app.modules.resume.parser import validate_and_parse_resume
 from app.modules.resume.schemas import (
     ATSAnalysisLLMOutput,
     GeneratedCVLLMOutput,
+    JDMatchLLMOutput,
     LanguageRepairLLMOutput,
     RecommendationItem,
     ResumeAnalysisResponse,
     ResumeDetailResponse,
     ResumeGenerateFromProfileResponse,
+    ResumeJDMatchRequest,
+    ResumeJDMatchResponse,
     ResumeListItem,
     ResumeUploadResponse,
     ScoreBreakdown,
@@ -542,6 +545,7 @@ class ResumeService:
                     feature=AIFeature.CV_REWRITE,
                     prompt_spec=repair_spec,
                     response_schema=LanguageRepairLLMOutput,
+                    billable=False,
                 )
                 translations = repair_res.data.translations
             except Exception:
@@ -640,6 +644,128 @@ class ResumeService:
             model_used=gateway_res.model,
             latency_ms=gateway_res.latency_ms,
             created_at=now,
+        )
+
+    async def match_resume_with_jd(
+        self,
+        db: AsyncSession,
+        user: User,
+        payload: ResumeJDMatchRequest,
+        *,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+    ) -> ResumeJDMatchResponse:
+        resume = await db.scalar(
+            select(Resume).where(
+                Resume.id == payload.resume_id,
+                Resume.user_id == user.id,
+                Resume.deleted_at.is_(None),
+            )
+        )
+        if resume is None:
+            raise AppException(
+                code="RESUME_NOT_FOUND",
+                message="Resume was not found.",
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+        if not resume.parsed_text:
+            raise AppException(
+                code="RESUME_NOT_PARSED",
+                message="Resume text is unavailable for JD matching.",
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            )
+
+        group_code, sector_code, spec_code = await ProfileService.get_user_taxonomy(db, user.id)
+        taxonomy_path = format_taxonomy_path(
+            group_code,
+            sector_code,
+            spec_code,
+            language=payload.language,
+        )
+
+        prompt_spec = PromptSpec(
+            role=(
+                "Senior Executive Recruiter and ATS Keyword Alignment Specialist across all "
+                "industries."
+            ),
+            context={
+                "output_language": payload.language.value,
+                "career_taxonomy_path": taxonomy_path,
+                "resume_file_name": resume.file_name,
+                "job_title": payload.job_title or "Target Role from JD",
+                "job_description": payload.job_description[:10000],
+                "resume_text": resume.parsed_text[:10000],
+            },
+            task=(
+                "Compare the candidate's actual resume_text against the provided job_description. "
+                "Compute a realistic match_score (0-100%), write a crisp executive summary, list "
+                "concrete matched_keywords found in the CV, list missing_keywords required by the "
+                "JD, and provide 2-6 targeted rewrite_suggestions showing exact current_excerpt "
+                "from the CV and suggested_rewrite improving keyword alignment."
+            ),
+            constraints=[
+                (
+                    "ABSOLUTE ZERO-HALLUCINATION RULE: In suggested_rewrite, ONLY rephrase and "
+                    "sharpen real accomplishments already present in resume_text. NEVER invent "
+                    "experience, employers, certifications, or fake metrics that the candidate "
+                    "does not have."
+                ),
+                (
+                    "Each current_excerpt must quote or closely reflect a real section from "
+                    "resume_text."
+                ),
+                build_language_constraint(
+                    payload.language,
+                    domain=(
+                        "JD match analysis (summary, section labels, suggested_rewrite, reason)"
+                    ),
+                ),
+            ],
+            output_schema=JDMatchLLMOutput.model_json_schema(),
+            validation=[
+                "match_score must be an integer between 0 and 100.",
+                "rewrite_suggestions must contain at least 2 concrete, grounded items.",
+            ],
+        )
+
+        gateway_res = await self._ai_gateway.execute(
+            db,
+            user_id=user.id,
+            feature=AIFeature.RESUME_JD_MATCH,
+            prompt_spec=prompt_spec,
+            response_schema=JDMatchLLMOutput,
+        )
+        out = gateway_res.data
+
+        await AuditService.log_event(
+            db,
+            action="resume.jd_matched",
+            resource_type="resume",
+            user_id=user.id,
+            resource_id=resume.id,
+            ip_address=ip_address,
+            user_agent=user_agent,
+            metadata={
+                "match_score": out.match_score,
+                "job_title": payload.job_title,
+                "language": payload.language.value,
+                "model_used": gateway_res.model,
+            },
+        )
+        await db.commit()
+
+        return ResumeJDMatchResponse(
+            resume_id=resume.id,
+            file_name=resume.file_name,
+            job_title=payload.job_title,
+            match_score=out.match_score,
+            summary=out.summary,
+            matched_keywords=out.matched_keywords,
+            missing_keywords=out.missing_keywords,
+            rewrite_suggestions=out.rewrite_suggestions,
+            language=payload.language,
+            model_used=gateway_res.model,
+            latency_ms=gateway_res.latency_ms,
         )
 
     @staticmethod

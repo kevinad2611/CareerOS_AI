@@ -5,13 +5,14 @@ import { PublicPortfolioView } from "@/features/portfolio/components/PublicPortf
 
 interface PublicPortfolioPageProps {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ src?: string }>;
 }
 
 export async function generateMetadata({
   params,
 }: PublicPortfolioPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const portfolio = await fetchPublicPortfolioBySlug(slug);
+  const portfolio = await fetchPublicPortfolioBySlug(slug, "meta");
   if (!portfolio) {
     return { title: "Portfolio Not Found | CareerOS AI" };
   }
@@ -21,9 +22,14 @@ export async function generateMetadata({
   };
 }
 
-export default async function PublicPortfolioPage({ params }: PublicPortfolioPageProps) {
+export default async function PublicPortfolioPage({
+  params,
+  searchParams,
+}: PublicPortfolioPageProps) {
   const { slug } = await params;
-  const portfolio = await fetchPublicPortfolioBySlug(slug);
+  const resolvedSearch = await searchParams;
+  const source = resolvedSearch.src === "qr" ? "qr" : "direct";
+  const portfolio = await fetchPublicPortfolioBySlug(slug, source);
 
   if (!portfolio) {
     notFound();

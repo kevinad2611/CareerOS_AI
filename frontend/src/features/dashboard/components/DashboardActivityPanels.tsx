@@ -1,12 +1,13 @@
 "use client";
 
-import { CheckCircle2, Circle, Compass, FileText } from "lucide-react";
+import { CheckCircle2, Circle, Compass, FilePenLine, FileText } from "lucide-react";
 import Link from "next/link";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { localizeRoadmapMilestone } from "@/features/career/roadmap-i18n";
 import type { CareerState } from "@/features/career/schemas";
 import type { ResumeListItem } from "@/features/resume/schemas";
 import { getDashboardDict, useI18n } from "@/lib/i18n";
@@ -36,12 +37,13 @@ export function DashboardActivityPanels({
 
   const recentResumes = resumes?.slice(0, 4) ?? [];
   const roadmap = career?.latest_roadmap ?? null;
-  const upcomingActions = roadmap
-    ? [
-        ...roadmap.roadmap.filter((m) => !m.completed),
-        ...roadmap.roadmap.filter((m) => m.completed),
-      ].slice(0, 4)
+  const indexedMilestones = roadmap
+    ? roadmap.roadmap.map((step, originalIndex) => ({ step, originalIndex }))
     : [];
+  const upcomingActions = [
+    ...indexedMilestones.filter((item) => !item.step.completed),
+    ...indexedMilestones.filter((item) => item.step.completed),
+  ].slice(0, 4);
 
   return (
     <section className="grid gap-6 lg:grid-cols-2">
@@ -124,37 +126,60 @@ export function DashboardActivityPanels({
             </Button>
           </CardHeader>
           <CardContent className="space-y-2.5">
-            {upcomingActions.map((step) => (
-              <Link
-                key={`${step.quarter}-${step.month}-${step.title}`}
-                href="/career"
-                className="flex items-start gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-surface-muted"
-              >
-                {step.completed ? (
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />
-                ) : (
-                  <Circle className="mt-0.5 h-4 w-4 shrink-0 text-text-muted" />
-                )}
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <Badge variant="outline" className="font-mono text-[10px]">
-                      {step.quarter} · {p.monthPrefix}
-                      {step.month}
-                    </Badge>
-                    <p
-                      className={`truncate text-sm font-medium ${
-                        step.completed ? "text-text-secondary line-through" : "text-foreground"
-                      }`}
-                    >
-                      {step.title}
-                    </p>
-                  </div>
-                  <p className="mt-1 line-clamp-1 text-xs text-text-secondary">
-                    {p.deliverablePrefix} {step.deliverable}
-                  </p>
+            {upcomingActions.map(({ step, originalIndex }) => {
+              const localized = localizeRoadmapMilestone(step, locale);
+              return (
+                <div
+                  key={`${step.quarter}-${step.month}-${originalIndex}`}
+                  className="flex flex-col gap-2 rounded-lg border border-border p-3 transition-colors hover:bg-surface-muted/60 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <Link href="/career" className="flex min-w-0 flex-1 items-start gap-3">
+                    {step.completed ? (
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />
+                    ) : (
+                      <Circle className="mt-0.5 h-4 w-4 shrink-0 text-text-muted" />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <Badge
+                          variant="outline"
+                          className="shrink-0 whitespace-nowrap font-mono text-[10px]"
+                        >
+                          {step.quarter} · {p.monthPrefix}
+                          {step.month}
+                        </Badge>
+                        <p
+                          className={`truncate text-sm font-medium ${
+                            step.completed ? "text-text-secondary line-through" : "text-foreground"
+                          }`}
+                          title={localized.title}
+                        >
+                          {localized.title}
+                        </p>
+                      </div>
+                      <p
+                        className="mt-1 line-clamp-1 text-xs text-text-secondary"
+                        title={localized.deliverable}
+                      >
+                        {p.deliverablePrefix} {localized.deliverable}
+                      </p>
+                    </div>
+                  </Link>
+
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 shrink-0 self-start whitespace-nowrap px-2.5 text-[11px] sm:self-center"
+                    asChild
+                  >
+                    <Link href={`/career?draftMilestone=${originalIndex}`}>
+                      <FilePenLine className="mr-1 h-3 w-3 text-primary" />
+                      {p.draftDeliverable}
+                    </Link>
+                  </Button>
                 </div>
-              </Link>
-            ))}
+              );
+            })}
           </CardContent>
         </Card>
       ) : (

@@ -1,8 +1,18 @@
 "use client";
 
-import { CheckCircle2, CreditCard, Loader2, Sparkles } from "lucide-react";
+import {
+  Activity,
+  CheckCircle2,
+  CreditCard,
+  Gauge,
+  Info,
+  Loader2,
+  ShieldCheck,
+  Sparkles,
+  Zap,
+} from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,7 +21,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { getBillingDict, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useCheckoutMutation, useSubscriptionStatusQuery } from "../hooks/use-subscription";
-import type { PaymentGateway } from "../schemas";
+import type { BillingTier, PaymentGateway, SubscriptionTier } from "../schemas";
 
 export function BillingWorkspace() {
   const { locale, isVi } = useI18n();
@@ -21,10 +31,22 @@ export function BillingWorkspace() {
   const searchParams = useSearchParams();
   const initialGateway: PaymentGateway =
     searchParams.get("gateway") === "momo" ? "momo" : "vnpay";
+  const initialTier: BillingTier =
+    searchParams.get("tier") === "job_hunt_pass" ? "job_hunt_pass" : "monthly_premium";
 
   const statusQuery = useSubscriptionStatusQuery();
   const checkoutMutation = useCheckoutMutation();
+  const [selectedTier, setSelectedTier] = useState<BillingTier>(initialTier);
   const [gateway, setGateway] = useState<PaymentGateway>(initialGateway);
+
+  const sub = statusQuery.data;
+  const activeTier: SubscriptionTier = sub?.billing_tier ?? (sub?.plan === "premium" ? "monthly_premium" : "free");
+
+  useEffect(() => {
+    if (activeTier === "job_hunt_pass") {
+      setSelectedTier("monthly_premium");
+    }
+  }, [activeTier]);
 
   const paymentMethods: { id: PaymentGateway; name: string; desc: string }[] = [
     {
@@ -52,17 +74,30 @@ export function BillingWorkspace() {
     );
   }
 
-  const sub = statusQuery.data;
-  const isPremium = sub?.plan === "premium";
-  const isUnlimited = isPremium || (sub != null && sub.ai_quota_limit === null);
+  const isPaid = activeTier !== "free";
+  const isMonthlyPremium = activeTier === "monthly_premium";
+  const isJobHunt = activeTier === "job_hunt_pass";
+  const isUnlimited = isPaid || (sub != null && sub.ai_quota_limit === null);
+  const isDevBypass = !isPaid && isUnlimited;
   const used = sub?.ai_quota_used ?? 0;
   const limit = sub?.ai_quota_limit ?? 5;
   const quotaPct = isUnlimited ? 100 : Math.min(100, Math.round((used / limit) * 100));
+  const selectedPriceLabel =
+    selectedTier === "job_hunt_pass"
+      ? isVi
+        ? "49.000 VNĐ"
+        : "49,000 VND"
+      : isVi
+        ? "99.000 VNĐ"
+        : "99,000 VND";
+  const checkoutBlocked =
+    isMonthlyPremium || (isJobHunt && selectedTier === "job_hunt_pass");
+  const usageHistory = sub?.recent_ai_usage ?? [];
 
   function handleCheckout() {
     const returnUrl =
       typeof window !== "undefined" ? `${window.location.origin}/billing/result` : undefined;
-    checkoutMutation.mutate({ gateway, return_url: returnUrl });
+    checkoutMutation.mutate({ gateway, billing_tier: selectedTier, return_url: returnUrl });
   }
 
   return (
@@ -70,28 +105,41 @@ export function BillingWorkspace() {
       <Card>
         <CardContent className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1.5">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-lg font-bold text-foreground">
-                {isPremium ? "CareerOS Premium Plan" : "CareerOS Free Plan"}
+                {t.tierNames[activeTier]}
               </h2>
-              <Badge variant={isPremium ? "ai" : "default"}>
-                {isPremium ? "Premium Active" : "Free"}
+              <Badge
+                variant={
+                  isMonthlyPremium ? "ai" : isJobHunt ? "warning" : "default"
+                }
+              >
+                {t.tierShortBadges[activeTier]}
+              </Badge>
+              {isPaid && typeof sub?.days_remaining === "number" ? (
+                <Badge variant="outline" className="font-mono">
+                  {t.daysLeft(sub.days_remaining)}
+                </Badge>
+              ) : null}
+              <Badge variant={isDevBypass ? "warning" : "success"} className="gap-1">
+                <ShieldCheck className="h-3 w-3" />
+                {isDevBypass ? t.quotaPolicy.devBypassBadge : t.quotaPolicy.enforcedBadge}
               </Badge>
             </div>
             <p className="text-sm text-text-secondary">
-              {isPremium && sub?.expires_at
-                ? `${t.expiresAt}: ${new Date(sub.expires_at).toLocaleDateString(dateLocale)} · ${t.unlimited}`
+              {isPaid && sub?.expires_at
+                ? `${t.expiresAt}: ${new Date(sub.expires_at).toLocaleDateString(dateLocale)} · ${t.paidUsageLabel(used)}`
                 : isUnlimited
-                  ? `${t.unlimited} (Dev Mode · ${used})`
+                  ? `${t.unlimited} (${isVi ? "Chế độ Dev" : "Dev Mode"} · ${used})`
                   : `${t.quotaUsedLabel(used, limit)} (${sub?.billing_cycle_month ?? ""})`}
             </p>
           </div>
           <div className="w-full max-w-xs space-y-1.5">
             <div className="flex justify-between font-mono text-xs">
-              <span>AI Quota</span>
+              <span>{isVi ? "Lượt dùng AI" : "AI Quota"}</span>
               <span>
                 {isUnlimited
-                  ? t.unlimited
+                  ? `${t.unlimited} (${used})`
                   : `${sub?.ai_quota_remaining ?? 0}/${limit} ${isVi ? "còn lại" : "left"}`}
               </span>
             </div>
@@ -108,13 +156,81 @@ export function BillingWorkspace() {
         </CardContent>
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-12">
-        <Card className="lg:col-span-5">
-          <CardHeader>
-            <CardTitle className="text-base">{t.freePlanTitle}</CardTitle>
-            <p className="font-mono text-2xl font-bold">0 {t.perMonth}</p>
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="flex items-center gap-2 text-sm">
+            <Gauge className="h-4 w-4 text-primary" />
+            {t.quotaPolicy.title}
+          </CardTitle>
+          <p className="text-xs text-text-secondary">{t.quotaPolicy.subtitle}</p>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            {t.quotaPolicy.items.map((item) => (
+              <div
+                key={item.label}
+                className="flex items-center justify-between gap-2 rounded-lg border border-border bg-surface-muted/40 px-3 py-2 text-xs"
+              >
+                <span className="text-foreground">{item.label}</span>
+                <Badge variant="outline" className="font-mono text-[11px]">
+                  {item.cost}
+                </Badge>
+              </div>
+            ))}
+          </div>
+
+          <div className="rounded-lg border border-border bg-surface p-3.5">
+            <div className="mb-2.5 flex items-center justify-between gap-2">
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                <Activity className="h-3.5 w-3.5 text-primary" />
+                {t.quotaPolicy.usageLogTitle} ({sub?.billing_cycle_month ?? ""})
+              </p>
+              <Badge variant="outline" className="font-mono text-[11px]">
+                {used} {isVi ? "lượt thực tế" : "billable runs"}
+              </Badge>
+            </div>
+            {usageHistory.length === 0 ? (
+              <p className="text-xs text-text-secondary">{t.quotaPolicy.usageLogEmpty}</p>
+            ) : (
+              <div className="max-h-52 divide-y divide-border overflow-y-auto">
+                {usageHistory.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-medium text-foreground">
+                        {t.quotaPolicy.featureNames[item.feature] ?? item.feature}
+                      </p>
+                      <p className="font-mono text-[11px] text-text-muted">
+                        {new Date(item.created_at).toLocaleString(dateLocale)} · {item.model} ·{" "}
+                        {(item.latency_ms / 1000).toFixed(1)}s
+                      </p>
+                    </div>
+                    <Badge variant="default" className="font-mono text-[11px]">
+                      {t.quotaPolicy.usageCreditBadge}
+                    </Badge>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="grid gap-5 lg:grid-cols-3">
+        <Card className={cn(activeTier === "free" && "border-primary/40")}>
+          <CardHeader className="space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <CardTitle className="text-base">{t.freePlanTitle}</CardTitle>
+              {activeTier === "free" ? <Badge variant="default">{t.activeBadge}</Badge> : null}
+            </div>
+            <p className="text-xs text-text-secondary">{t.freeSubtitle}</p>
+            <p className="pt-2 font-mono text-2xl font-bold text-foreground">
+              0 <span className="text-xs font-normal text-text-secondary">{t.freePerMonth}</span>
+            </p>
           </CardHeader>
-          <CardContent className="space-y-2 text-sm text-text-secondary">
+          <CardContent className="space-y-2 text-xs text-text-secondary">
             {t.freePerks.map((perk) => (
               <p key={perk} className="flex items-start gap-2">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />
@@ -124,76 +240,167 @@ export function BillingWorkspace() {
           </CardContent>
         </Card>
 
-        <Card className="border-primary lg:col-span-7">
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-base">{t.premiumPlanTitle}</CardTitle>
-              <Badge variant="ai" className="gap-1">
-                <Sparkles className="h-3 w-3" />
-                {t.recommendedBadge}
+        <Card
+          onClick={() => {
+            if (!isMonthlyPremium) setSelectedTier("job_hunt_pass");
+          }}
+          className={cn(
+            "transition-all",
+            !isMonthlyPremium && "cursor-pointer",
+            isJobHunt
+              ? "border-warning ring-2 ring-warning/30"
+              : selectedTier === "job_hunt_pass" && !isMonthlyPremium
+                ? "border-primary ring-2 ring-primary/25"
+                : "hover:border-primary/40",
+          )}
+        >
+          <CardHeader className="space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <CardTitle className="flex items-center gap-1.5 text-base">
+                <Zap className="h-4 w-4 text-warning" />
+                {t.jobHuntTitle}
+              </CardTitle>
+              <Badge
+                variant={
+                  isJobHunt
+                    ? "success"
+                    : selectedTier === "job_hunt_pass"
+                      ? "default"
+                      : "warning"
+                }
+              >
+                {isJobHunt
+                  ? t.activeBadge
+                  : selectedTier === "job_hunt_pass"
+                    ? t.selectedBadge
+                    : t.jobHuntBadge}
               </Badge>
             </div>
-            <p className="font-mono text-3xl font-bold text-primary">
-              {isVi ? "99.000" : "99,000"} {t.perMonth}
+            <p className="text-xs text-text-secondary">{t.jobHuntSubtitle}</p>
+            <p className="pt-2 font-mono text-2xl font-bold text-foreground">
+              {isVi ? "49.000" : "49,000"}{" "}
+              <span className="text-xs font-normal text-text-secondary">{t.jobHuntDuration}</span>
             </p>
           </CardHeader>
-          <CardContent className="space-y-5">
-            <div className="grid gap-2 text-sm text-foreground sm:grid-cols-2">
-              {t.premiumPerks.map((perk) => (
-                <p key={perk} className="flex items-start gap-2">
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />
-                  <span>{perk}</span>
-                </p>
-              ))}
-            </div>
-
-            <div className="space-y-2.5">
-              <p className="text-xs font-semibold uppercase tracking-wide text-text-secondary">
-                {t.gatewayLabel}
+          <CardContent className="space-y-2 text-xs text-foreground">
+            {t.jobHuntPerks.map((perk) => (
+              <p key={perk} className="flex items-start gap-2">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />
+                <span>{perk}</span>
               </p>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {paymentMethods.map((method) => (
-                  <button
-                    key={method.id}
-                    type="button"
-                    onClick={() => setGateway(method.id)}
-                    className={cn(
-                      "rounded-xl border p-3.5 text-left transition-all",
-                      gateway === method.id
-                        ? "border-primary bg-primary-soft ring-2 ring-primary/30"
-                        : "border-border bg-surface hover:border-primary/40",
-                    )}
-                  >
-                    <p className="text-sm font-semibold text-foreground">{method.name}</p>
-                    <p className="mt-1 text-xs text-text-secondary">{method.desc}</p>
-                  </button>
-                ))}
-              </div>
-            </div>
+            ))}
+          </CardContent>
+        </Card>
 
-            <Button
-              type="button"
-              size="lg"
-              className="w-full"
-              disabled={isPremium || checkoutMutation.isPending}
-              onClick={handleCheckout}
-            >
-              {checkoutMutation.isPending ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  {t.toasts.redirecting}
-                </>
-              ) : isPremium ? (
-                t.alreadyPremium
-              ) : gateway === "vnpay" ? (
-                t.payVnpay
-              ) : (
-                t.payMomo
-              )}
-            </Button>
+        <Card
+          onClick={() => setSelectedTier("monthly_premium")}
+          className={cn(
+            "cursor-pointer transition-all",
+            isMonthlyPremium
+              ? "border-ai-accent ring-2 ring-ai-accent/30"
+              : selectedTier === "monthly_premium"
+                ? "border-primary ring-2 ring-primary/25"
+                : "hover:border-primary/40",
+          )}
+        >
+          <CardHeader className="space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <CardTitle className="text-base">{t.premiumPlanTitle}</CardTitle>
+              <Badge variant={isMonthlyPremium ? "success" : "ai"} className="gap-1">
+                <Sparkles className="h-3 w-3" />
+                {isMonthlyPremium
+                  ? t.activeBadge
+                  : selectedTier === "monthly_premium"
+                    ? t.selectedBadge
+                    : t.recommendedBadge}
+              </Badge>
+            </div>
+            <p className="text-xs text-text-secondary">{t.premiumSubtitle}</p>
+            <p className="pt-2 font-mono text-2xl font-bold text-primary">
+              {isVi ? "99.000" : "99,000"}{" "}
+              <span className="text-xs font-normal text-text-secondary">{t.perMonth}</span>
+            </p>
+          </CardHeader>
+          <CardContent className="space-y-2 text-xs text-foreground">
+            {t.premiumPerks.map((perk) => (
+              <p key={perk} className="flex items-start gap-2">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />
+                <span>{perk}</span>
+              </p>
+            ))}
           </CardContent>
         </Card>
       </div>
+
+      <Card className="border-primary/30">
+        <CardHeader className="pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle className="text-base">{t.checkoutSectionTitle}</CardTitle>
+            <Badge variant="ai" className="font-mono">
+              {selectedTier === "job_hunt_pass" ? t.jobHuntTitle : t.premiumPlanTitle} ·{" "}
+              {selectedPriceLabel}
+            </Badge>
+          </div>
+          {isJobHunt ? (
+            <p className="text-xs text-text-secondary">{t.upgradeFromJobHuntHint}</p>
+          ) : null}
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {sub?.sandbox_mode ? (
+            <div className="flex items-start gap-2 rounded-lg border border-primary/25 bg-primary-soft px-3.5 py-2.5 text-xs text-foreground">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+              <span>{t.sandboxNotice}</span>
+            </div>
+          ) : null}
+
+          <div className="space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-wide text-text-secondary">
+              {t.gatewayLabel}
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {paymentMethods.map((method) => (
+                <button
+                  key={method.id}
+                  type="button"
+                  onClick={() => setGateway(method.id)}
+                  className={cn(
+                    "rounded-xl border p-3.5 text-left transition-all",
+                    gateway === method.id
+                      ? "border-primary bg-primary-soft ring-2 ring-primary/30"
+                      : "border-border bg-surface hover:border-primary/40",
+                  )}
+                >
+                  <p className="text-sm font-semibold text-foreground">{method.name}</p>
+                  <p className="mt-1 text-xs text-text-secondary">{method.desc}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <Button
+            type="button"
+            size="lg"
+            className="w-full"
+            disabled={checkoutBlocked || checkoutMutation.isPending}
+            onClick={handleCheckout}
+          >
+            {checkoutMutation.isPending ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                {t.toasts.redirecting}
+              </>
+            ) : isMonthlyPremium ? (
+              t.alreadyPremium
+            ) : checkoutBlocked ? (
+              t.alreadyJobHuntSelectPremium
+            ) : gateway === "vnpay" ? (
+              t.payVnpay(selectedPriceLabel)
+            ) : (
+              t.payMomo(selectedPriceLabel)
+            )}
+          </Button>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>
@@ -216,7 +423,14 @@ export function BillingWorkspace() {
                   className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-4 text-sm"
                 >
                   <div>
-                    <p className="font-semibold uppercase text-foreground">{payment.gateway}</p>
+                    <div className="flex items-center gap-2">
+                      <p className="font-semibold uppercase text-foreground">{payment.gateway}</p>
+                      <Badge variant="outline" className="text-[11px]">
+                        {payment.billing_tier === "job_hunt_pass"
+                          ? t.tierShortBadges.job_hunt_pass
+                          : t.tierShortBadges.monthly_premium}
+                      </Badge>
+                    </div>
                     <p className="font-mono text-xs text-text-secondary">
                       {new Date(payment.created_at).toLocaleString(dateLocale)}
                     </p>

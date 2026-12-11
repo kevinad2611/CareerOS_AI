@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, String, text
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -21,6 +21,12 @@ class Portfolio(UUIDPrimaryKeyMixin, TimestampMixin, Base):
             "language",
             unique=True,
             postgresql_where=text("deleted_at IS NULL"),
+        ),
+        Index(
+            "uq_portfolios_custom_domain",
+            "custom_domain",
+            unique=True,
+            postgresql_where=text("custom_domain IS NOT NULL AND deleted_at IS NULL"),
         ),
     )
 
@@ -53,6 +59,23 @@ class Portfolio(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         server_default=text("true"),
     )
     model_used: Mapped[str] = mapped_column(String(64), nullable=False)
+    custom_domain: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    view_count: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default=text("0"),
+    )
+    qr_scan_count: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default=text("0"),
+    )
+    last_viewed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
     deleted_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
         nullable=True,

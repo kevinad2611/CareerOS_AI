@@ -2,7 +2,17 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import DateTime, ForeignKey, Index, Integer, SmallInteger, String, func, text
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    SmallInteger,
+    String,
+    func,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -11,7 +21,13 @@ from app.core.database import Base, TimestampMixin, UUIDPrimaryKeyMixin
 
 class Subscription(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __tablename__ = "subscriptions"
-    __table_args__ = (Index("idx_subscriptions_status_expires", "status", "expires_at"),)
+    __table_args__ = (
+        CheckConstraint(
+            "billing_tier IN ('free', 'job_hunt_pass', 'monthly_premium')",
+            name="ck_subscriptions_billing_tier",
+        ),
+        Index("idx_subscriptions_status_expires", "status", "expires_at"),
+    )
 
     user_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
@@ -21,6 +37,12 @@ class Subscription(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
     plan: Mapped[str] = mapped_column(
         String(20),
+        nullable=False,
+        default="free",
+        server_default=text("'free'"),
+    )
+    billing_tier: Mapped[str] = mapped_column(
+        String(32),
         nullable=False,
         default="free",
         server_default=text("'free'"),

@@ -1,7 +1,8 @@
 "use client";
 
-import { FileCheck2, FileText, Sparkles, Upload } from "lucide-react";
+import { FileCheck2, FileSearch, FileText, Sparkles, Upload } from "lucide-react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AiProgressStepper } from "@/components/shared/AiProgressStepper";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -29,10 +30,12 @@ import {
 } from "../hooks/use-resume";
 import type { ResumeAnalysis } from "../schemas";
 import { AnalysisResultsGrid } from "./AnalysisResultsGrid";
+import { JobMatchPanel } from "./JobMatchPanel";
 import { ProfileCvGeneratorPanel } from "./ProfileCvGeneratorPanel";
 import { ResumeUploadDropzone } from "./ResumeUploadDropzone";
 
 export function ResumeAnalyzerWorkspace() {
+  const searchParams = useSearchParams();
   const { locale } = useI18n();
   const t = getResumeDict(locale);
   const outLang = getCommonDict(locale).outputLanguage;
@@ -44,12 +47,19 @@ export function ResumeAnalyzerWorkspace() {
   const uploadMutation = useUploadResumeMutation();
   const analyzeMutation = useAnalyzeResumeMutation();
 
-  const [activeTab, setActiveTab] = useState<"analyze" | "generate">("analyze");
+  const initialTab =
+    searchParams.get("tab") === "jd-match"
+      ? "jd-match"
+      : searchParams.get("tab") === "generate"
+        ? "generate"
+        : "analyze";
+  const [activeTab, setActiveTab] = useState<"analyze" | "generate" | "jd-match">(initialTab);
   const [selectedResumeId, setSelectedResumeId] = useState<string | null>(null);
   const [targetRole, setTargetRole] = useState("");
   const [outputLanguage, setOutputLanguage] = useState<Locale>(locale);
   const [activeAnalysis, setActiveAnalysis] = useState<ResumeAnalysis | null>(null);
   const [paywallOpen, setPaywallOpen] = useState(false);
+  const [paywallReason, setPaywallReason] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     setOutputLanguage(locale);
@@ -84,6 +94,7 @@ export function ResumeAnalyzerWorkspace() {
       setActiveAnalysis(result);
     } catch (error) {
       if (error instanceof ApiClientError && error.status === 402) {
+        setPaywallReason(error.message);
         setPaywallOpen(true);
       }
     }
@@ -106,7 +117,7 @@ export function ResumeAnalyzerWorkspace() {
         />
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2" role="tablist">
+      <div className="grid gap-3 sm:grid-cols-3" role="tablist">
         <button
           type="button"
           role="tab"
@@ -137,6 +148,21 @@ export function ResumeAnalyzerWorkspace() {
           <FileCheck2 className="h-4 w-4" />
           {t.tabs.generate}
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "jd-match"}
+          onClick={() => setActiveTab("jd-match")}
+          className={cn(
+            "flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold transition-all",
+            activeTab === "jd-match"
+              ? "border-primary bg-primary text-white shadow-sm"
+              : "border-border bg-surface text-text-secondary hover:border-primary/40 hover:text-foreground",
+          )}
+        >
+          <FileSearch className="h-4 w-4" />
+          {t.tabs.jdMatch}
+        </button>
       </div>
 
       {activeTab === "generate" ? (
@@ -145,6 +171,11 @@ export function ResumeAnalyzerWorkspace() {
           isProfileLoading={profileQuery.isLoading}
           isScoring={analyzeMutation.isPending}
           onScoreGeneratedCv={handleScoreGeneratedCv}
+          onQuotaExceeded={() => setPaywallOpen(true)}
+        />
+      ) : activeTab === "jd-match" ? (
+        <JobMatchPanel
+          resumes={resumesQuery.data ?? []}
           onQuotaExceeded={() => setPaywallOpen(true)}
         />
       ) : (
@@ -290,7 +321,11 @@ export function ResumeAnalyzerWorkspace() {
         </CardContent>
       </Card>
 
-      <UpgradePaywallModal open={paywallOpen} onClose={() => setPaywallOpen(false)} />
+      <UpgradePaywallModal
+        open={paywallOpen}
+        onClose={() => setPaywallOpen(false)}
+        reason={paywallReason}
+      />
     </div>
   );
 }

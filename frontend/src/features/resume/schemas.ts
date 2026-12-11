@@ -142,9 +142,31 @@ export const resumeGenerateFromProfileSchema = z.object({
   created_at: z.string(),
 });
 
+export const jdRewriteSuggestionSchema = z.object({
+  section: z.string(),
+  current_excerpt: z.string(),
+  suggested_rewrite: z.string(),
+  reason: z.string(),
+});
+
+export const resumeJdMatchSchema = z.object({
+  resume_id: z.string(),
+  file_name: z.string(),
+  job_title: z.string().nullable().optional(),
+  match_score: z.number().int().min(0).max(100),
+  summary: z.string(),
+  matched_keywords: z.array(z.string()),
+  missing_keywords: z.array(z.string()),
+  rewrite_suggestions: z.array(jdRewriteSuggestionSchema),
+  language: z.enum(["vi", "en"]),
+  model_used: z.string(),
+  latency_ms: z.number().int(),
+});
+
 export type ResumeAnalysis = z.infer<typeof resumeAnalysisSchema>;
 export type ResumeUploadResponse = z.infer<typeof resumeUploadResponseSchema>;
 export type ResumeListItem = z.infer<typeof resumeListItemSchema>;
 export type ResumeDetail = z.infer<typeof resumeDetailResponseSchema>;
 export type GeneratedCvDocument = z.infer<typeof generatedCvDocumentSchema>;
 export type ResumeGenerateFromProfileResponse = z.infer<typeof resumeGenerateFromProfileSchema>;
+export type ResumeJDMatchResponse = z.infer<typeof resumeJdMatchSchema>;

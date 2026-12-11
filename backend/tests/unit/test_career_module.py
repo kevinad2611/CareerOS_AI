@@ -260,7 +260,9 @@ async def test_fr017_skill_gap_uses_gemini_route_and_toggles_milestone(
     )
 
     mock_db = MagicMock()
-    mock_db.scalar = AsyncMock(side_effect=[user, user, roadmap_row])
+    # 1: get_user (skill-gap), 2: quota sub lookup (None=free), 3: quota usage count (0),
+    # 4: get_user (toggle), 5: roadmap_row (toggle)
+    mock_db.scalar = AsyncMock(side_effect=[user, None, 0, user, roadmap_row])
     mock_db.add = MagicMock()
     mock_db.flush = AsyncMock()
     mock_db.commit = AsyncMock()
@@ -367,3 +369,93 @@ async def test_career_roadmap_accepts_3level_taxonomy_and_rejects_mismatch_422(
         specialization_code="digital-marketing",
     )
     assert valid_req.specialization_code == "digital-marketing"
+
+
+async def test_draft_milestone_deliverable_returns_structured_markdown(
+    client: AsyncClient,
+) -> None:
+    user_id = uuid.uuid4()
+    supabase_uid = uuid.uuid4()
+    roadmap_id = uuid.uuid4()
+    user = User(
+        id=user_id,
+        supabase_uid=supabase_uid,
+        email="career@careeros.ai",
+        full_name="Trần Mạnh Hùng",
+        user_class="it_manager",
+        is_active=True,
+    )
+    roadmap_row = CareerRoadmap(
+        id=roadmap_id,
+        user_id=user_id,
+        current_role="IT Specialist",
+        target_role="IT Manager",
+        duration_months=12,
+        roadmap=_twelve_milestones(),
+        certification_suggestions=[],
+        model_used="gemini",
+        created_at=datetime.now(UTC),
+        updated_at=datetime.now(UTC),
+    )
+
+    mock_db = MagicMock()
+    mock_db.scalar = AsyncMock(side_effect=[user, roadmap_row])
+    mock_db.add = MagicMock()
+    mock_db.flush = AsyncMock()
+    mock_db.commit = AsyncMock()
+
+    draft_payload = {
+        "document_title": "Mô hình Dự toán Ngân sách CNTT 3 năm",
+        "executive_summary": (
+            "Khung dự toán CAPEX và OPEX giúp Trưởng phòng CNTT lập kế hoạch chi phí."
+        ),
+        "sections": [
+            {
+                "heading": "1. Phân nhóm chi phí CAPEX & OPEX",
+                "content": "Liệt kê thiết bị hạ tầng, bản quyền Microsoft 365 và chi phí bảo trì.",
+            },
+            {
+                "heading": "2. Giả định tăng trưởng & dự phòng",
+                "content": "Sử dụng mức dự phòng [Điền % thực tế] cho thiết bị nhà máy.",
+            },
+            {
+                "heading": "3. Quy trình phê duyệt ngân sách",
+                "content": "Trình Ban Giám đốc trước quý 4 hàng năm kèm chỉ số ROI.",
+            },
+        ],
+        "action_checklist": [
+            "Thu thập hóa đơn bản quyền và hợp đồng bảo trì 12 tháng gần nhất",
+            "Phân tách chi phí vận hành văn phòng và hệ thống OT nhà máy",
+            "Hoàn thiện bảng tính Excel dự toán 3 năm để trình duyệt",
+        ],
+    }
+    provider = FakeProvider(AIProviderName.OPENAI, draft_payload)
+    gateway = AIGatewayService(
+        providers={
+            AIProviderName.OPENAI: provider,
+            AIProviderName.ANTHROPIC: provider,
+            AIProviderName.GOOGLE: provider,
+            AIProviderName.OLLAMA: provider,
+        }
+    )
+    app.dependency_overrides[get_db] = lambda: mock_db
+    app.dependency_overrides[get_career_service] = lambda: CareerService(
+        ai_gateway=gateway,
+    )
+
+    with patch(
+        "app.modules.career.service.ProfileService.get_full_profile",
+        new=AsyncMock(return_value=_sample_profile()),
+    ):
+        resp = await client.post(
+            f"/api/v1/career/roadmap/{roadmap_id}/draft-deliverable",
+            headers={"Authorization": f"Bearer {_make_jwt(str(supabase_uid))}"},
+            json={"index": 0, "language": "vi"},
+        )
+
+    assert resp.status_code == 200
+    body = resp.json()["data"]
+    assert body["milestone_index"] == 0
+    assert body["language"] == "vi"
+    assert len(body["sections"]) == 3
+    assert "# Mô hình Dự toán Ngân sách CNTT 3 năm" in body["markdown_content"]

@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowRight, Compass, Sparkles } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { AiProgressStepper } from "@/components/shared/AiProgressStepper";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -29,12 +30,14 @@ import {
 import { getPresetRoles, getPresetsForGroup } from "../presets";
 import { careerInputFormSchema } from "../schemas";
 import { CertificationsTab } from "./CertificationsTab";
+import { DeliverableDraftModal } from "./DeliverableDraftModal";
 import { RoadmapTimelineTab } from "./RoadmapTimelineTab";
 import { SkillGapTab } from "./SkillGapTab";
 
 type CareerTab = "roadmap" | "skill-gap" | "certifications";
 
 export function CareerCoachWorkspace() {
+  const searchParams = useSearchParams();
   const { locale, isVi } = useI18n();
   const t = getCareerDict(locale);
   const outLang = getCommonDict(locale).outputLanguage;
@@ -56,6 +59,9 @@ export function CareerCoachWorkspace() {
   const [activeTab, setActiveTab] = useState<CareerTab>("roadmap");
   const [formError, setFormError] = useState<string | null>(null);
   const [paywallOpen, setPaywallOpen] = useState(false);
+  const [paywallReason, setPaywallReason] = useState<string | undefined>(undefined);
+  const [draftMilestoneIndex, setDraftMilestoneIndex] = useState<number | null>(null);
+  const [draftParamHandled, setDraftParamHandled] = useState(false);
 
   useEffect(() => {
     setOutputLanguage(locale);
@@ -83,6 +89,19 @@ export function CareerCoachWorkspace() {
     roadmap?.certification_suggestions ?? skillGap?.certification_suggestions ?? [];
   const visiblePresets = getPresetsForGroup(groupCode);
   const activeTaxonomyBreadcrumb = getTaxonomyBreadcrumb(groupCode, sectorCode, specCode, locale);
+
+  useEffect(() => {
+    if (draftParamHandled || !roadmap) return;
+    const rawIdx = searchParams.get("draftMilestone");
+    if (rawIdx !== null) {
+      const parsedIdx = Number.parseInt(rawIdx, 10);
+      if (!Number.isNaN(parsedIdx) && parsedIdx >= 0 && parsedIdx < roadmap.roadmap.length) {
+        setActiveTab("roadmap");
+        setDraftMilestoneIndex(parsedIdx);
+        setDraftParamHandled(true);
+      }
+    }
+  }, [draftParamHandled, roadmap, searchParams]);
 
   async function handleGenerate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -116,6 +135,7 @@ export function CareerCoachWorkspace() {
       });
     } catch (error) {
       if (error instanceof ApiClientError && error.status === 402) {
+        setPaywallReason(error.message);
         setPaywallOpen(true);
       }
     }
@@ -187,7 +207,9 @@ export function CareerCoachWorkspace() {
               <div className="flex items-end lg:col-span-6">
                 <Button type="submit" className="w-full" disabled={isGenerating}>
                   <Sparkles className="mr-2 h-4 w-4" />
-                  {t.generateRoadmapCta} &amp; Skill Gap
+                  {isVi
+                  ? `${t.generateRoadmapCta} & Thiếu hụt kỹ năng`
+                  : `${t.generateRoadmapCta} & Skill Gap`}
                 </Button>
               </div>
             </div>
@@ -266,6 +288,7 @@ export function CareerCoachWorkspace() {
               onToggleMilestone={(index, completed) =>
                 toggleMutation.mutate({ roadmap_id: roadmap.roadmap_id, index, completed })
               }
+              onDraftDeliverable={(index) => setDraftMilestoneIndex(index)}
             />
           ) : null}
 
@@ -278,7 +301,25 @@ export function CareerCoachWorkspace() {
         </div>
       )}
 
-      <UpgradePaywallModal open={paywallOpen} onClose={() => setPaywallOpen(false)} />
+      {roadmap && draftMilestoneIndex !== null ? (
+        <DeliverableDraftModal
+          open={draftMilestoneIndex !== null}
+          roadmapId={roadmap.roadmap_id}
+          milestoneIndex={draftMilestoneIndex}
+          milestone={roadmap.roadmap[draftMilestoneIndex] ?? null}
+          onClose={() => setDraftMilestoneIndex(null)}
+          onQuotaExceeded={() => {
+            setDraftMilestoneIndex(null);
+            setPaywallOpen(true);
+          }}
+        />
+      ) : null}
+
+      <UpgradePaywallModal
+        open={paywallOpen}
+        onClose={() => setPaywallOpen(false)}
+        reason={paywallReason}
+      />
     </div>
   );
 }

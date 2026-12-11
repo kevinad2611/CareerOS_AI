@@ -7,6 +7,7 @@ import { ApiClientError } from "@/lib/api-client";
 import { getCareerDict, useI18n } from "@/lib/i18n";
 import {
   analyzeSkillGapRequest,
+  draftMilestoneDeliverableRequest,
   fetchLatestCareerState,
   generateCareerRoadmap,
   toggleRoadmapMilestoneRequest,
@@ -74,6 +75,25 @@ export function useToggleMilestoneMutation() {
     onError: (error) => {
       const msg = error instanceof ApiClientError ? error.message : t.milestoneError;
       toast.error(msg);
+    },
+  });
+}
+
+export function useDraftDeliverableMutation() {
+  const queryClient = useQueryClient();
+  const { locale } = useI18n();
+  const t = getCareerDict(locale).toasts;
+
+  return useMutation({
+    mutationFn: draftMilestoneDeliverableRequest,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: SUBSCRIPTION_STATUS_QUERY_KEY });
+      toast.success(t.draftSuccess);
+    },
+    onError: (error) => {
+      if (error instanceof ApiClientError && error.status === 402) return;
+      const msg = error instanceof ApiClientError ? error.message : t.draftError;
+      toast.error(msg, { duration: 6000 });
     },
   });
 }

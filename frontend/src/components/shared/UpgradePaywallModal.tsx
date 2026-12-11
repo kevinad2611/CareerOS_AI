@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, Sparkles, X } from "lucide-react";
+import { CheckCircle2, Sparkles, X, Zap } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,12 +10,14 @@ interface UpgradePaywallModalProps {
   open: boolean;
   onClose: () => void;
   reason?: string;
+  requireMonthlyPremium?: boolean;
 }
 
 export function UpgradePaywallModal({
   open,
   onClose,
   reason,
+  requireMonthlyPremium = false,
 }: UpgradePaywallModalProps) {
   const { locale } = useI18n();
   const t = getCommonDict(locale).paywall;
@@ -31,7 +33,7 @@ export function UpgradePaywallModal({
       aria-labelledby="paywall-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-secondary/60 p-4 backdrop-blur-sm"
     >
-      <div className="relative w-full max-w-md rounded-xl border border-border bg-surface p-6 shadow-xl">
+      <div className="relative w-full max-w-2xl rounded-xl border border-border bg-surface p-6 shadow-xl">
         <button
           type="button"
           onClick={onClose}
@@ -52,28 +54,77 @@ export function UpgradePaywallModal({
           {reason ?? t.defaultReason}
         </p>
 
-        <div className="mt-5 rounded-xl border border-primary/20 bg-primary-soft p-4">
-          <div className="flex items-baseline gap-1.5">
-            <span className="font-mono text-3xl font-bold text-foreground">
-              {locale === "vi" ? "99.000" : "99,000"}
-            </span>
-            <span className="text-sm font-medium text-text-secondary">{t.perMonth}</span>
+        <div
+          className={
+            requireMonthlyPremium
+              ? "mt-5 grid gap-4"
+              : "mt-5 grid gap-4 sm:grid-cols-2"
+          }
+        >
+          {!requireMonthlyPremium ? (
+            <div className="flex flex-col justify-between rounded-xl border border-border bg-surface-muted/40 p-4">
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="flex items-center gap-1.5 text-sm font-bold text-foreground">
+                    <Zap className="h-4 w-4 text-warning" />
+                    {t.jobHuntTitle}
+                  </p>
+                  <Badge variant="warning">{t.jobHuntBadge}</Badge>
+                </div>
+                <div className="mt-2 flex items-baseline gap-1">
+                  <span className="font-mono text-2xl font-bold text-foreground">
+                    {t.jobHuntPrice}
+                  </span>
+                  <span className="text-xs font-medium text-text-secondary">
+                    {t.jobHuntDuration}
+                  </span>
+                </div>
+                <ul className="mt-3 space-y-2 text-xs text-foreground">
+                  {t.jobHuntPerks.map((perk) => (
+                    <li key={perk} className="flex items-start gap-2">
+                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success" />
+                      <span>{perk}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <Button asChild variant="outline" className="mt-4 w-full">
+                <Link href="/billing?tier=job_hunt_pass">{t.jobHuntCta}</Link>
+              </Button>
+            </div>
+          ) : null}
+
+          <div className="flex flex-col justify-between rounded-xl border border-primary/30 bg-primary-soft p-4">
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-bold text-foreground">{t.premiumTitle}</p>
+                <Badge variant="ai">{t.premiumBadge}</Badge>
+              </div>
+              <div className="mt-2 flex items-baseline gap-1">
+                <span className="font-mono text-2xl font-bold text-primary">
+                  {t.premiumPrice}
+                </span>
+                <span className="text-xs font-medium text-text-secondary">
+                  {t.perMonth}
+                </span>
+              </div>
+              <ul className="mt-3 space-y-2 text-xs text-foreground">
+                {t.perks.map((perk) => (
+                  <li key={perk} className="flex items-start gap-2">
+                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success" />
+                    <span>{perk}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <Button asChild className="mt-4 w-full">
+              <Link href="/billing?tier=monthly_premium">{t.upgradeNow}</Link>
+            </Button>
           </div>
-          <ul className="mt-3 space-y-2 text-sm text-foreground">
-            {t.perks.map((perk) => (
-              <li key={perk} className="flex items-start gap-2">
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />
-                <span>{perk}</span>
-              </li>
-            ))}
-          </ul>
         </div>
 
-        <div className="mt-6 flex flex-col gap-2">
-          <Button asChild className="w-full" size="lg">
-            <Link href="/billing?gateway=vnpay">{t.upgradeNow}</Link>
-          </Button>
-          <Button type="button" variant="ghost" onClick={onClose} className="w-full">
+        <div className="mt-4 flex justify-end">
+          <Button type="button" variant="ghost" onClick={onClose}>
             {t.later}
           </Button>
         </div>

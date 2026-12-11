@@ -95,12 +95,12 @@ Hỗ trợ mặc định **Light Mode** sạch sẽ cho công việc và tùy ch
 - **Header:** Ảnh đại diện `<UserAvatar size="lg" />` (bấm để mở `/profile`) đặt cạnh lời chào cá nhân hóa (`Xin chào, {full_name}` / `Welcome back, {full_name}`), badge phân cấp ngành nghề 3 cấp (`Cấp 1 / Cấp 2 / Cấp 3`, nếu đã chọn) và nút hành động nhanh `Phân tích CV mới` / `Analyze New CV` (`Upload` icon). Topbar của `DashboardShell` hiển thị `<UserAvatar size="xs" />` kèm tên người dùng cạnh nút `VI | EN`. Kết nối đồng thời 5 query dữ liệu thực (`profile`, `subscription`, `resumes`, `career`, `portfolios`).
 - **KPI Overview Grid (`DashboardKpiGrid` — 4 cột desktop, 2 cột tablet, 1 cột mobile):**
   1. **Latest ATS Score:** Điểm số font mono thực tế từ bản phân tích CV gần nhất (`82/100`, đổi màu xanh `≥75`, vàng `≥50`, đỏ `<50`), tên file CV + link xem chi tiết `/resume`.
-  2. **AI Quota tháng này:** Hiển thị số lượt **đã dùng** đồng nhất với `QuotaBanner` (`Đã dùng X/5` kèm chú thích `Còn lại Y lượt`; thanh màu đỏ `100%` khi hết `5/5` lượt Free; `∞` + Badge tím `Premium` khi nâng cấp; hoặc `∞` + Badge xanh `Dev Unlimited` khi tắt quota ở môi trường `development` bằng `AI_QUOTA_ENFORCED=false`). Tự động invalidate và cập nhật ngay sau mỗi lượt AI thành công.
-  3. **Career Roadmap Progress:** Số hành động đã hoàn thành thực tế (`completed/total`), `Current Role → Target Role`, badge `Readiness %` (khi có Skill Gap) hoặc `Đã khởi tạo` + link mở `/career`.
-  4. **Portfolio Status:** Badge `Đã xuất bản` (xanh) / `Bản nháp` / `Chưa xuất bản` kèm badge phiên bản ngôn ngữ đã xuất bản (`VI` / `EN`), ưu tiên liên kết mở thẳng Public URL `/p/{slug}` khớp ngôn ngữ giao diện và link quản lý `/portfolio`.
-- **Quick Start Checklist:** 4 bước tiến trình tự động đánh dấu tick xanh theo dữ liệu thực (Đã chấm điểm ATS -> Hồ sơ ≥ 60% -> Đã tạo Roadmap/Skill Gap -> Đã xuất bản Portfolio).
-- **Recent Activity & History (`DashboardActivityPanels` — 2 cột):** Hiển thị tối đa 4 CV đã tải/chấm điểm gần nhất và 4 hành động sắp tới của Career Roadmap 12 tháng (chỉ hiện `EmptyState` khi thực sự chưa có dữ liệu).
-- **Bottom Portfolio CTA:** Khi đã xuất bản Portfolio, hiển thị trực tiếp đường dẫn `/p/{slug}` kèm nút `Xem Portfolio` & `Chỉnh sửa Portfolio`.
+  2. **Lượt dùng AI tháng này:** Hiển thị số lượt **đã dùng** đồng nhất với `QuotaBanner` (`Đã dùng X/5` kèm chú thích `Còn lại Y lượt`; thanh màu đỏ `100%` khi hết `5/5` lượt Miễn phí; `∞` + Badge tím `Premium` khi nâng cấp; hoặc `∞` + Badge xanh `Không giới hạn (Dev)` / `Dev Unlimited` khi tắt quota ở môi trường `development` bằng `AI_QUOTA_ENFORCED=false`). Tự động invalidate và cập nhật ngay sau mỗi lượt AI thành công.
+  3. **Lộ trình sự nghiệp (`Career Roadmap`):** Số hành động đã hoàn thành thực tế (`completed/total` kèm nhãn `mốc đã đánh dấu`), `Current Role → Target Role`, badge `Mức độ sẵn sàng X%` có biểu tượng `Info` & tooltip giải thích rõ ràng sự khác biệt giữa tiến độ tích mốc và % kỹ năng Hồ sơ khớp vị trí mục tiêu + link mở `/career`.
+  4. **Trạng thái Portfolio:** Badge `Đã xuất bản` (xanh) / `Bản nháp` / `Chưa xuất bản` kèm badge phiên bản ngôn ngữ đã xuất bản (`VI` / `EN`), đường dẫn chuẩn hóa liền mạch `/p/{slug}` (không khoảng trắng thừa), **2 nút chia sẻ nhanh ngay trên thẻ (`Sao chép link` / `Copy Link` kèm toast + `Tải QR` mở `QrCodeDialog` trực tiếp tại Dashboard)** và link quản lý `/portfolio`.
+- **Danh sách khởi động nhanh (`Quick Start Checklist`):** 4 bước tiến trình tự động đánh dấu tick xanh theo dữ liệu thực (Đã chấm điểm ATS -> Hồ sơ ≥ 60% -> Đã tạo Lộ trình 12 tháng & Thiếu hụt kỹ năng -> Đã xuất bản Website Portfolio + PDF + Mã QR).
+- **Lịch sử & Hoạt động gần đây (`DashboardActivityPanels` — 2 cột):** Hiển thị tối đa 4 CV đã tải/chấm điểm gần nhất và 4 hành động sắp tới của Lộ trình sự nghiệp 12 tháng (tự động đồng bộ dịch tiêu đề & sản phẩm đầu ra theo `[VI]/[EN]` qua `roadmap-i18n.ts`, badge `Q1 · T1` dùng `whitespace-nowrap shrink-0`, và có nút thao tác nhanh **`Tạo nháp tài liệu`** dẫn thẳng tới `/career?draftMilestone={index}`).
+- **Smart Bottom CTA:** Không lặp lại nút Portfolio khi đã xuất bản — tự động gợi ý xuất bản ngôn ngữ Portfolio còn thiếu (`VI`/`EN`) hoặc dẫn tới **`Chấm điểm CV theo JD`** (`/resume?tab=jd-match`).
 
 ### 3.4 User Profile Builder (`/profile`)
 - **Avatar Upload Card (`AvatarUploadCard`):** Đặt ở đầu trang `/profile` hiển thị `<UserAvatar size="xl" />`, nút `Tải ảnh đại diện` / `Đổi ảnh đại diện` (chấp nhận `.jpg`, `.png`, `.webp` ≤ 5 MB, tự động cắt vuông `512×512px` và xóa EXIF/GPS) và nút `Xóa ảnh`; cập nhật cache tức thì trên toàn ứng dụng.
@@ -112,13 +112,14 @@ Hỗ trợ mặc định **Light Mode** sạch sẽ cho công việc và tùy ch
   4. **Kỹ năng:** Combobox thêm kỹ năng + Select mức độ (`Beginner` / `Intermediate` / `Advanced` / `Expert`) + số năm; hiển thị dạng Tag/Chip phân nhóm.
   5. **Chứng chỉ:** Tên chứng chỉ, đơn vị cấp, ngày cấp/hết hạn, link xác thực.
 
-### 3.5 AI Resume Studio & ATS Analyzer (`/resume`)
-- **2 Chế độ làm việc (Mode Switcher ở đầu trang):**
+### 3.5 Phân tích & Tạo CV chuẩn ATS (`/resume`)
+- **3 Chế độ làm việc (Mode Switcher ở đầu trang, hỗ trợ `?tab=jd-match` / `?tab=generate`):**
   1. **`Tải lên & Phân tích CV`** (Upload PDF/DOCX & Chấm điểm ATS).
   2. **`Tạo CV chuẩn ATS từ Hồ sơ` (`ProfileCvGeneratorPanel` & `AtsCvPreviewCard`):**
      - **Khối dữ liệu thật từ Hồ sơ:** Hiển thị đếm chính xác số bản ghi Kinh nghiệm, Học vấn, Kỹ năng, Chứng chỉ & badge phân cấp ngành nghề 3 cấp (kèm cảnh báo minh bạch: mục 0 bản ghi sẽ được bỏ qua, tuyệt đối không bịa thêm).
      - **Cấu hình xuất CV:** Ô `Vị trí mục tiêu`, `OutputLanguageSelector` (`🇻🇳 VI` | `🇬🇧 EN` — 100% đơn ngữ), checkbox `Nhúng ảnh đại diện vào CV` (mặc định **TẮT** theo chuẩn ATS quốc tế), nút `Tạo CV chuẩn ATS (PDF + DOCX)`.
-     - **Kết quả & Xem trước A4 1 cột:** Thanh hành động gồm badge **`Đã xác thực N dữ kiện thật · Zero Hallucination`**, nút **`Tải PDF (A4)`** (1 cột căn lề trái `align="L"`, không giãn khoảng trắng), **`Tải Word (.docx)`**, **`Chấm điểm ATS ngay`** (tự chuyển tab và chạy phân tích ATS trên `resume_id` vừa tạo), lưới **8 Tiêu chí chuẩn máy đọc ATS** (kèm trạng thái chuẩn hóa 100% đơn ngữ từ Zero Mixed-Language Repair Gate) và bản xem trước CV 1 cột sạch ngay trong trình duyệt.
+     - **Kết quả & Xem trước A4 1 cột:** Thanh hành động gồm badge **`Đã xác thực N dữ kiện thật · Không ảo giác`**, nút **`Tải PDF (A4)`** (1 cột căn lề trái `align="L"`, không giãn khoảng trắng), **`Tải Word (.docx)`**, **`Chấm điểm ATS ngay`** (tự chuyển tab và chạy phân tích ATS trên `resume_id` vừa tạo), lưới **8 Tiêu chí chuẩn máy đọc ATS** (kèm trạng thái chuẩn hóa 100% đơn ngữ từ Zero Mixed-Language Repair Gate) và bản xem trước CV 1 cột sạch ngay trong trình duyệt.
+  3. **`Chấm điểm CV theo JD` (`JobMatchPanel`):** Chọn CV hiện có (`CV_ATS_..._EN.pdf`, `CV_ATS_..._VI.pdf`...), nhập chức danh (tùy chọn), dán Mô tả công việc (JD) và chọn ngôn ngữ `VI|EN` -> trả về `%` độ phù hợp, 2 cột **Từ khóa đã khớp** vs **Từ khóa thiếu hụt** và thẻ **Gợi ý sửa từng đoạn trên CV (`Hiện tại → Gợi ý sửa`)** kèm nút sao chép.
 - **Trạng thái 1 — Upload, Output Language & History Bar:**
   - **Dropzone Card:** Vùng kéo thả viền nét đứt (`border-dashed`), icon `FileUp`, chấp nhận `.pdf` / `.docx` tối đa `10 MB`. Hiển thị trạng thái upload & trích xuất; xử lý lỗi tường minh qua Toast (không phát sinh unhandled rejection overlay).
   - **Thanh cấu hình phân tích:** Ô nhập `Vị trí mục tiêu (tùy chọn)` + **`OutputLanguageSelector` (`🇻🇳 Tiếng Việt (VI)` | `🇬🇧 English (EN)`)** + nút `Phân tích CV bằng AI`.
@@ -164,16 +165,19 @@ Hỗ trợ mặc định **Light Mode** sạch sẽ cho công việc và tùy ch
   - **Live Preview Frame:** Khung preview responsive (chuyển đổi chế độ Desktop / Mobile) khóa cứng 100% giao diện & toàn bộ nội dung (`localized_location`, `experiences`, `educations`, `certifications`, `projects`, `badge`) theo đúng ngôn ngữ đang chọn (**Zero Mixed-Language**).
 - **Public Portfolio Page (`/p/[slug]`):** Trang độc lập không có App Sidebar, tải nhanh SSR (`cache: "no-store"`), khóa cứng 100% theo `portfolio.language` (gỡ bỏ hoàn toàn nút đổi nhãn giả); khi chủ sở hữu xuất bản đủ cả 2 bản VI và EN sẽ hiển thị liên kết chuyển trang thật (`🇻🇳 Tiếng Việt` → `/p/{vi-slug}` | `🇬🇧 English` → `/p/{en-slug}`), đầy đủ **Hero Header có `<UserAvatar size="xl" />` + badge ngành nghề 3 cấp độ + địa điểm đã dịch**, Highlights, About, Core Skills, Projects, Work Experience, Education, Certifications, nút tải **PDF A4 đơn ngữ (có nhúng ảnh đại diện)** và liên kết LinkedIn/GitHub.
 
-### 3.8 Subscription & Billing (`/billing` & Upgrade Modal)
-- **Current Plan Banner:** Hiển thị gói hiện tại (`Free Plan` hoặc `Premium Plan`), thanh đo AI Quota sử dụng trong tháng (`4/5` hoặc `Không giới hạn`), ngày hết hạn gói (nếu là Premium).
-- **Plan Comparison Cards (2 cột):**
-  - **Free Plan (`0 VNĐ / tháng`):** 5 lượt AI/tháng, Profile Builder, 1 Portfolio.
-  - **Premium Plan (`99.000 VNĐ / tháng`):** Không giới hạn lượt AI (Resume Analysis, Career Roadmap, Skill Gap, Portfolio AI), đầy đủ 4 template + PDF + QR Code, ưu tiên xử lý AI.
-- **Payment Method Selector (trong Upgrade Modal / Checkout Card):**
-  - Radio Card chọn **VNPay** (Logo VNPay — ATM/QR/Visa/Master) hoặc **MoMo** (Logo MoMo — Ví điện tử/QR).
-  - Nút `Thanh toán 99.000 VNĐ`.
-- **Payment Return Screen (`/billing/result`):** Hiển thị trạng thái `Đang xác nhận giao dịch...` (polling `GET /subscription/status` tối đa 15s) -> Trạng thái thành công (confetti nhẹ + nút về Dashboard) hoặc thất bại (mã lỗi + nút `Thử lại`).
-- **Billing History Table:** Danh sách lịch sử giao dịch (`Ngày`, `Cổng thanh toán`, `Số tiền`, `Trạng thái`).
+### 3.8 Gói dịch vụ & Thanh toán (`/billing` & Upgrade Modal)
+- **Current Plan & Quota Enforcement Banner:** Hiển thị gói hiện tại, badge **`Đang bật kiểm soát hạn mức`** (`AI_QUOTA_ENFORCED=true`), thanh đo lượt dùng AI trong tháng (`X/5` hoặc `Không giới hạn`) và ngày hết hạn gói.
+- **Bảng Cơ chế kiểm soát lượt dùng AI:** Minh bạch chi phí `1 lượt / lần` cho từng tác vụ (Phân tích CV/JD Match, Tạo CV ATS, Lộ trình/Thiếu hụt kỹ năng/Nháp tài liệu, Tạo Portfolio) và lịch tự làm mới ngày 01 hàng tháng.
+- **3 Thẻ Gói dịch vụ (3 cột desktop):**
+  1. **Gói Miễn phí (`0 VNĐ / tháng`):** 5 lượt AI/tháng có kiểm soát hạn mức tự động, Hồ sơ 3 cấp, Portfolio + Mã QR cơ bản.
+  2. **Gói Săn việc Ngắn hạn (`49.000 VNĐ / 14 ngày` — `job_hunt_pass`):** Không giới hạn lượt AI suốt 14 ngày cao điểm ứng tuyển (Chấm điểm CV theo JD, Tạo CV ATS PDF+DOCX, Tạo nháp tài liệu lộ trình).
+  3. **Gói Premium Tháng (`99.000 VNĐ / 30 ngày` — `monthly_premium`, Khuyên dùng):** Không giới hạn AI trọn tháng + quyền lợi **Portfolio nâng cao** (2 phiên bản VI/EN độc lập, hỗ trợ **Tên miền riêng / Custom Domain** & **Thống kê lượt xem trang & lượt quét mã QR**).
+- **Checkout Panel (VNPay & MoMo) & Live Usage Log:**
+  - Hiển thị **Nhật ký tiêu hao lượt AI thực tế trong tháng (`recent_ai_usage`)** đối chiếu 1:1 với thanh tiến trình `X/5` (nêu tên tác vụ, model, thời gian, `1 lượt`).
+  - Lưới 3 gói đồng bộ trên cả `/billing` và Landing Page (`PricingSection`) + `UpgradePaywallModal`: **Miễn phí (`0đ`)**, **Săn việc Ngắn hạn (`49.000 VNĐ/14 ngày`)**, **Premium Tháng (`99.000 VNĐ/30 ngày`)** — gắn badge `Đang sử dụng` đúng gói hiện tại, cho phép nâng cấp từ `Săn việc Ngắn hạn` lên `Premium Tháng`.
+  - Hỗ trợ **Dev Sandbox Confirmation** tại `/billing/result?mode=sandbox` trong môi trường `development` để kiểm thử chuyển đổi giữa 3 gói ngay trên trình duyệt.
+  - Trên `/portfolio` (`PortfolioProPanel`) và `/dashboard`: hiển thị khóa/mở thật **2 bản Portfolio VI & EN độc lập**, cấu hình **Tên miền riêng + DNS CNAME**, và **Thống kê lượt xem trang + lượt quét mã QR (`?src=qr`)** cho gói Premium Tháng.
+- **Billing History Table:** Danh sách lịch sử giao dịch (`Ngày`, `Cổng thanh toán`, `Gói dịch vụ`, `Số tiền`, `Trạng thái`).
 
 ---
 

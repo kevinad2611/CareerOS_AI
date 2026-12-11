@@ -36,6 +36,7 @@ import {
   type PortfolioItem,
   type PortfolioTemplate,
 } from "../schemas";
+import { PortfolioProPanel } from "./PortfolioProPanel";
 import { PortfolioRenderer } from "./PortfolioRenderer";
 import { PortfolioVersionTabs } from "./PortfolioVersionTabs";
 import { QrCodeDialog } from "./QrCodeDialog";
@@ -60,7 +61,14 @@ export function PortfolioBuilderWorkspace() {
   const [copied, setCopied] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
   const [paywallOpen, setPaywallOpen] = useState(false);
+  const [paywallReason, setPaywallReason] = useState<string | undefined>(undefined);
+  const [paywallMonthlyOnly, setPaywallMonthlyOnly] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+
+  const entitlements = subQuery.data?.entitlements;
+  const allowBilingual = Boolean(entitlements?.bilingual_portfolio);
+  const hasCustomDomain = Boolean(entitlements?.custom_domain);
+  const hasAnalytics = Boolean(entitlements?.portfolio_analytics);
 
   const allPortfolios = portfoliosQuery.data ?? [];
   const mutatedItem = generateMutation.data ?? null;
@@ -111,6 +119,8 @@ export function PortfolioBuilderWorkspace() {
       setSlug(created.slug);
     } catch (error) {
       if (error instanceof ApiClientError && error.status === 402) {
+        setPaywallReason(error.message);
+        setPaywallMonthlyOnly(error.code === "FEATURE_REQUIRES_PREMIUM");
         setPaywallOpen(true);
       } else if (error instanceof ApiClientError) {
         setFormError(error.message);
@@ -150,6 +160,7 @@ export function PortfolioBuilderWorkspace() {
         onSelectLang={setSelectedLang}
         viPortfolio={viPortfolio}
         enPortfolio={enPortfolio}
+        allowBilingual={allowBilingual}
         disabled={generateMutation.isPending}
       />
 
@@ -216,6 +227,17 @@ export function PortfolioBuilderWorkspace() {
               </form>
             </CardContent>
           </Card>
+
+          <PortfolioProPanel
+            portfolio={activePortfolio}
+            hasCustomDomain={hasCustomDomain}
+            hasAnalytics={hasAnalytics}
+            onRequirePremium={(reason) => {
+              setPaywallReason(reason);
+              setPaywallMonthlyOnly(true);
+              setPaywallOpen(true);
+            }}
+          />
         </div>
 
         <div className="space-y-4 lg:col-span-7">
@@ -332,7 +354,12 @@ export function PortfolioBuilderWorkspace() {
         </div>
       </div>
 
-      <UpgradePaywallModal open={paywallOpen} onClose={() => setPaywallOpen(false)} />
+      <UpgradePaywallModal
+        open={paywallOpen}
+        onClose={() => setPaywallOpen(false)}
+        reason={paywallReason}
+        requireMonthlyPremium={paywallMonthlyOnly}
+      />
     </div>
   );
 }

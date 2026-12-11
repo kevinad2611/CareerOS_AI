@@ -3,9 +3,11 @@ import type { Locale } from "@/lib/i18n";
 import {
   careerRoadmapResponseSchema,
   careerStateResponseSchema,
+  deliverableDraftResponseSchema,
   skillGapResponseSchema,
   type CareerRoadmap,
   type CareerState,
+  type DeliverableDraftResponse,
   type SkillGapAnalysis,
 } from "./schemas";
 
@@ -60,6 +62,19 @@ export async function toggleRoadmapMilestoneRequest(input: {
     method: "PATCH",
     body: { index: input.index, completed: input.completed },
     schema: careerRoadmapResponseSchema,
+  });
+  return res.data;
+}
+
+export async function draftMilestoneDeliverableRequest(input: {
+  roadmap_id: string;
+  index: number;
+  language: Locale;
+}): Promise<DeliverableDraftResponse> {
+  const res = await apiRequest(`/career/roadmap/${input.roadmap_id}/draft-deliverable`, {
+    method: "POST",
+    body: { index: input.index, language: input.language },
+    schema: deliverableDraftResponseSchema,
   });
   return res.data;
 }

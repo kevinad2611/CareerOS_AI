@@ -7,7 +7,11 @@ from app.core.database import get_db
 from app.core.exceptions import build_success_envelope
 from app.core.security import AuthenticatedUser, get_current_user
 from app.modules.auth.service import AuthService
-from app.modules.subscription.schemas import CheckoutRequest, MomoWebhookPayload
+from app.modules.subscription.schemas import (
+    CheckoutRequest,
+    DevCompletePaymentRequest,
+    MomoWebhookPayload,
+)
 from app.modules.subscription.service import SubscriptionService
 
 router = APIRouter(prefix="/subscription", tags=["Subscription & Billing"])
@@ -38,6 +42,23 @@ async def create_checkout(
         payload,
         ip_address=request.client.host if request.client else None,
         user_agent=request.headers.get("user-agent"),
+    )
+    return build_success_envelope(result.model_dump(mode="json"), request.state.request_id)
+
+
+@router.post("/dev/complete-payment")
+async def dev_complete_payment(
+    payload: DevCompletePaymentRequest,
+    request: Request,
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> dict[str, object]:
+    user = await AuthService.get_user_by_supabase_uid(db, current_user.user_id)
+    result = await SubscriptionService.dev_complete_payment(
+        db,
+        user,
+        payload,
+        ip_address=request.client.host if request.client else None,
     )
     return build_success_envelope(result.model_dump(mode="json"), request.state.request_id)
 

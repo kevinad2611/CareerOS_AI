@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, CircleDashed } from "lucide-react";
+import { CheckCircle2, CircleDashed, Lock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { getPortfolioDict, useI18n, type Locale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -11,6 +11,7 @@ interface PortfolioVersionTabsProps {
   onSelectLang: (lang: Locale) => void;
   viPortfolio: PortfolioItem | null;
   enPortfolio: PortfolioItem | null;
+  allowBilingual?: boolean;
   disabled?: boolean;
 }
 
@@ -19,9 +20,10 @@ export function PortfolioVersionTabs({
   onSelectLang,
   viPortfolio,
   enPortfolio,
+  allowBilingual = false,
   disabled = false,
 }: PortfolioVersionTabsProps) {
-  const { locale } = useI18n();
+  const { locale, isVi } = useI18n();
   const vt = getPortfolioDict(locale).versionTabs;
 
   const tabs: Array<{
@@ -30,6 +32,7 @@ export function PortfolioVersionTabs({
     title: string;
     subtitle: string;
     item: PortfolioItem | null;
+    otherExists: boolean;
   }> = [
     {
       lang: "vi",
@@ -37,6 +40,7 @@ export function PortfolioVersionTabs({
       title: vt.viTitle,
       subtitle: vt.viSubtitle,
       item: viPortfolio,
+      otherExists: Boolean(enPortfolio),
     },
     {
       lang: "en",
@@ -44,6 +48,7 @@ export function PortfolioVersionTabs({
       title: vt.enTitle,
       subtitle: vt.enSubtitle,
       item: enPortfolio,
+      otherExists: Boolean(viPortfolio),
     },
   ];
 
@@ -55,6 +60,7 @@ export function PortfolioVersionTabs({
     >
       {tabs.map((tab) => {
         const isActive = selectedLang === tab.lang;
+        const lockedSecondVersion = !tab.item && tab.otherExists && !allowBilingual;
         return (
           <button
             key={tab.lang}
@@ -80,6 +86,11 @@ export function PortfolioVersionTabs({
                 <Badge variant="success" className="gap-1">
                   <CheckCircle2 className="h-3 w-3" />
                   {vt.published}
+                </Badge>
+              ) : lockedSecondVersion ? (
+                <Badge variant="ai" className="gap-1">
+                  <Lock className="h-3 w-3" />
+                  {isVi ? "Premium Tháng" : "Monthly Premium"}
                 </Badge>
               ) : (
                 <Badge variant="outline" className="gap-1 text-text-muted">
