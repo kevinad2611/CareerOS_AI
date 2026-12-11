@@ -25,10 +25,14 @@ from app.modules.resume.cv_builder import (
     render_ats_cv_docx,
     render_ats_cv_pdf,
 )
-from app.modules.resume.models import Resume, ResumeAnalysis
+from app.modules.resume.models import CoverLetter, Resume, ResumeAnalysis
 from app.modules.resume.parser import validate_and_parse_resume
 from app.modules.resume.schemas import (
     ATSAnalysisLLMOutput,
+    CoverLetterGenerateRequest,
+    CoverLetterLLMOutput,
+    CoverLetterResponse,
+    CoverLetterTone,
     GeneratedCVLLMOutput,
     JDMatchLLMOutput,
     LanguageRepairLLMOutput,
@@ -767,6 +771,157 @@ class ResumeService:
             model_used=gateway_res.model,
             latency_ms=gateway_res.latency_ms,
         )
+
+    async def generate_cover_letter(
+        self,
+        db: AsyncSession,
+        user: User,
+        payload: CoverLetterGenerateRequest,
+        *,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+    ) -> CoverLetterResponse:
+        profile = await ProfileService.get_full_profile(db, user)
+        resume_excerpt = ""
+        if payload.resume_id is not None:
+            resume_row = await db.scalar(
+                select(Resume).where(
+                    Resume.id == payload.resume_id,
+                    Resume.user_id == user.id,
+                    Resume.deleted_at.is_(None),
+                )
+            )
+            if resume_row is not None and resume_row.raw_text:
+                resume_excerpt = resume_row.raw_text[:4500]
+
+        prompt_spec = PromptSpec(
+            role=(
+                "Executive Career Writer crafting tailored, high-impact Cover Letters "
+                "strictly grounded in verified candidate data with zero hallucination."
+            ),
+            context={
+                "candidate_name": profile.full_name,
+                "candidate_email": user.email,
+                "candidate_title": profile.title or profile.current_role,
+                "candidate_skills": [s.name for s in profile.skills][:25],
+                "candidate_experiences": [
+                    {
+                        "position": e.position,
+                        "company": e.company,
+                        "description": e.description,
+                    }
+                    for e in profile.experiences[:5]
+                ],
+                "candidate_certifications": [c.name for c in profile.certifications][:8],
+                "resume_excerpt": resume_excerpt,
+                "company_name": payload.company_name,
+                "job_title": payload.job_title,
+                "job_description": payload.job_description[:6000],
+                "tone": payload.tone.value,
+                "output_language": payload.language.value,
+            },
+            task=(
+                "Write a tailored, persuasive Cover Letter for company_name and job_title in "
+                "clean Markdown (greeting, opening hook, 2 body paragraphs connecting real "
+                "achievements to job_description requirements, and confident closing). Return "
+                "subject_line, content_markdown, and 3 key_highlights."
+            ),
+            constraints=[
+                "ZERO HALLUCINATION: Use ONLY real experiences, skills, and metrics from context.",
+                "Never invent employers, years of experience, or unverified numbers.",
+                build_language_constraint(
+                    payload.language,
+                    domain="cover letter subject_line, content_markdown, and key_highlights",
+                ),
+            ],
+            output_schema=CoverLetterLLMOutput.model_json_schema(),
+            validation=[
+                "content_markdown must be 220-450 words, well-structured, and ready to send.",
+                "All output text must strictly match output_language with zero mixed-language.",
+            ],
+        )
+
+        gateway_res = await self._ai_gateway.execute(
+            db,
+            user_id=user.id,
+            feature=AIFeature.COVER_LETTER,
+            prompt_spec=prompt_spec,
+            response_schema=CoverLetterLLMOutput,
+            billable=True,
+        )
+        out = gateway_res.data
+        now = datetime.now(UTC)
+
+        row = CoverLetter(
+            id=uuid.uuid4(),
+            user_id=user.id,
+            resume_id=payload.resume_id,
+            company_name=payload.company_name.strip(),
+            job_title=payload.job_title.strip(),
+            tone=payload.tone.value,
+            language=payload.language.value,
+            subject_line=out.subject_line,
+            content_markdown=out.content_markdown,
+            key_highlights=out.key_highlights,
+            model_used=gateway_res.model,
+            created_at=now,
+        )
+        db.add(row)
+        await db.flush()
+
+        await AuditService.log_event(
+            db,
+            action="resume.cover_letter_generated",
+            resource_type="cover_letter",
+            user_id=user.id,
+            resource_id=row.id,
+            ip_address=ip_address,
+            user_agent=user_agent,
+            metadata={"company_name": row.company_name, "job_title": row.job_title},
+        )
+        await db.commit()
+        return CoverLetterResponse(
+            cover_letter_id=row.id,
+            resume_id=row.resume_id,
+            company_name=row.company_name,
+            job_title=row.job_title,
+            tone=CoverLetterTone(row.tone),
+            language=OutputLanguage(row.language if row.language in ("vi", "en") else "vi"),
+            subject_line=row.subject_line,
+            content_markdown=row.content_markdown,
+            key_highlights=list(row.key_highlights or []),
+            model_used=row.model_used,
+            created_at=row.created_at,
+        )
+
+    async def list_cover_letters(
+        self,
+        db: AsyncSession,
+        user_id: uuid.UUID,
+    ) -> list[CoverLetterResponse]:
+        rows_res = await db.scalars(
+            select(CoverLetter)
+            .where(CoverLetter.user_id == user_id)
+            .order_by(CoverLetter.created_at.desc())
+            .limit(15)
+        )
+        rows = list(rows_res.all() if rows_res is not None else [])
+        return [
+            CoverLetterResponse(
+                cover_letter_id=r.id,
+                resume_id=r.resume_id,
+                company_name=r.company_name,
+                job_title=r.job_title,
+                tone=CoverLetterTone(r.tone),
+                language=OutputLanguage(r.language if r.language in ("vi", "en") else "vi"),
+                subject_line=r.subject_line,
+                content_markdown=r.content_markdown,
+                key_highlights=list(r.key_highlights or []),
+                model_used=r.model_used,
+                created_at=r.created_at,
+            )
+            for r in rows
+        ]
 
     @staticmethod
     def _map_analysis_row(

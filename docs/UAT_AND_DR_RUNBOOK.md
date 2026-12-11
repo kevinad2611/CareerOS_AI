@@ -88,3 +88,15 @@ bash /opt/careeros/infra/scripts/rollback_release.sh <PREVIOUS_COMMIT_SHA> --dow
    - Chọn gói 14 ngày tại `/billing` -> xác nhận tại `/billing/result?mode=sandbox` -> Dashboard & Billing hiển thị badge **`Săn việc 14 ngày` (`Còn 14 ngày`)**, AI không giới hạn (`∞`); thử tạo bản Portfolio ngôn ngữ thứ 2 hoặc gắn Tên miền riêng trả `402 FEATURE_REQUIRES_PREMIUM`.
 3. **Nâng cấp Gói Săn việc Ngắn hạn → Gói Premium Tháng (`99.000đ/30 ngày`):**
    - Chọn `Premium Tháng` tại `/billing` -> xác nhận thành công -> mở khóa đồng thời 2 bản Portfolio VI & EN, lưu được `Tên miền riêng` (`PATCH /portfolio/{id}/custom-domain`), mở `/p/{slug}` và `/p/{slug}?src=qr` xác nhận `view_count` và `qr_scan_count` tăng chính xác 1:1 trên `/portfolio` và `/dashboard`.
+
+---
+
+## 6. Kịch bản Kiểm thử Growth v2.1 (Releases 2.0 – 2.5)
+1. **AI Interview Coach (`/interview`):** Tạo phiên 5 câu (1 lượt AI) → trả lời bằng bàn phím hoặc Micro (Voice) → nhận điểm Rubric 4 tiêu chí (không trừ thêm lượt) → bấm Tổng kết để nhận Kế hoạch cải thiện & điểm sẵn sàng phỏng vấn.
+2. **Salary Intelligence (`/salary`):** Chạy phân tích cho vị trí/cấp bậc/khu vực → xác nhận hiển thị `Min/Median/P75/Max` VNĐ, Skill ROI, Promotion Forecast và Trends 2024–2028.
+3. **AI Cover Letter (`/resume?tab=cover-letter`) & LinkedIn Import (`/profile`):** Sinh thư ứng tuyển từ Hồ sơ + JD, sao chép/tải `.md`; dán hồ sơ hoặc tải LinkedIn PDF trên `/profile`, xem Diff và đồng bộ 1-click.
+4. **Learning (`/learning`), Career Analytics (`/analytics`), Referral (`/referral`) & Kiểm thử 4 Gói Dịch vụ (`/billing` — P8.7):**
+   - **Tài khoản Miễn phí (`0đ`):** Kiểm tra Sidebar hiển thị thẻ `Miễn phí · 5/5 lượt AI`, dùng được HR/Technical Interview & xem Career Health Score preview tại `/analytics`; kiểm tra `/salary`, `/learning`, LinkedIn card và mục Career Goals hiển thị thẻ khóa `Premium Tháng (99k)`.
+   - **Nâng cấp Săn việc Ngắn hạn (`49.000đ/14 ngày` qua Dev Sandbox):** Kiểm tra AI không giới hạn cho CV/JD/Cover Letter/Roadmap/HR-Tech Interview; vẫn giữ khóa 2 Portfolio, LinkedIn Sync, Learning, Salary & Full Analytics.
+   - **Nâng cấp Premium Tháng (`99.000đ/30 ngày`):** Kiểm tra mở khóa ngay 2 Portfolio VI & EN, Custom Domain, LinkedIn Sync, Learning Engine, Salary (`Junior → Lead`, hiển thị thẻ khóa `Professional` cho Promotion Forecast & Manager/Director), và Full Career Analytics (Success Score, Alerts, Goals).
+   - **Nâng cấp Professional (`299.000đ/30 ngày`):** Kiểm tra mở khóa toàn diện Leadership & Voice Interview (Mic bật), Salary `Manager / Director` + Promotion Forecast + Negotiation Playbook, và tải xuống Báo cáo Executive Career Analytics (`.md`) tại `/analytics`.

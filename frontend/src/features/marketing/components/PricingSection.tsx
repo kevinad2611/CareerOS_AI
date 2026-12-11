@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, Sparkles, Zap } from "lucide-react";
+import { CheckCircle2, Crown, Sparkles, Zap } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,7 +20,7 @@ export function PricingSection() {
         <p className="mt-2 text-sm text-text-secondary">{t.subheading}</p>
       </div>
 
-      <div className="mx-auto grid max-w-6xl gap-6 lg:grid-cols-3">
+      <div className="mx-auto grid max-w-7xl gap-5 md:grid-cols-2 xl:grid-cols-4">
         <Card className="flex flex-col justify-between">
           <div>
             <CardHeader>
@@ -114,6 +114,41 @@ export function PricingSection() {
           <CardContent className="pt-0">
             <Button className="w-full" asChild>
               <Link href="/register">{t.premiumCta}</Link>
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card className="flex flex-col justify-between border-ai-accent/40 bg-ai-soft/20">
+          <div>
+            <CardHeader>
+              <div className="flex items-center justify-between gap-2">
+                <CardTitle className="flex items-center gap-1.5 text-lg">
+                  <Crown className="h-4 w-4 text-ai-accent" />
+                  {t.proTitle}
+                </CardTitle>
+                <Badge variant="ai">{t.proBadge}</Badge>
+              </div>
+              <div className="mt-3 flex items-baseline gap-1">
+                <span className="font-mono text-3xl font-bold text-ai-accent">
+                  {locale === "vi" ? "299.000" : "299,000"}
+                </span>
+                <span className="text-sm text-text-secondary">{t.perMonth}</span>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <ul className="space-y-2.5 text-sm text-foreground">
+                {t.proFeatures.map((item) => (
+                  <li key={item} className="flex items-start gap-2">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </div>
+          <CardContent className="pt-0">
+            <Button variant="outline" className="w-full border-ai-accent/40 text-ai-accent hover:bg-ai-soft" asChild>
+              <Link href="/register">{t.proCta}</Link>
             </Button>
           </CardContent>
         </Card>

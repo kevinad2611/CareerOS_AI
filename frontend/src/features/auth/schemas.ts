@@ -34,6 +34,7 @@ export const registerFormSchema = z.object({
     .min(1, "Vui lòng chọn Nhóm ngành nghề (Cấp 1)."),
   industry_sector_code: z.string().trim().nullable().optional(),
   specialization_code: z.string().trim().nullable().optional(),
+  referral_code: z.string().trim().max(32).optional(),
   password: strongPasswordSchema,
 });
 

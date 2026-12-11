@@ -2,15 +2,22 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 
 from app.core.database import Base
 from app.modules.ai_gateway import models as ai_gateway_models  # noqa: F401
+from app.modules.analytics import models as analytics_models  # noqa: F401
 from app.modules.audit import models as audit_models  # noqa: F401
 from app.modules.auth import models as auth_models  # noqa: F401
 from app.modules.career import models as career_models  # noqa: F401
+from app.modules.interview import models as interview_models  # noqa: F401
+from app.modules.learning import models as learning_models  # noqa: F401
+from app.modules.linkedin import models as linkedin_models  # noqa: F401
 from app.modules.portfolio import models as portfolio_models  # noqa: F401
 from app.modules.profile import models as profile_models  # noqa: F401
+from app.modules.referral import models as referral_models  # noqa: F401
 from app.modules.resume import models as resume_models  # noqa: F401
+from app.modules.salary import models as salary_models  # noqa: F401
 from app.modules.subscription import models as subscription_models  # noqa: F401
 
 EXPECTED_TABLES = {
+    # MVP v1.0 (16 tables)
     "users",
     "user_profiles",
     "experiences",
@@ -27,13 +34,28 @@ EXPECTED_TABLES = {
     "payments",
     "ai_usage_logs",
     "audit_logs",
+    # Growth v2.1 (14 tables)
+    "interview_sessions",
+    "interview_questions",
+    "interview_answers",
+    "salary_reports",
+    "skill_roi_items",
+    "cover_letters",
+    "linkedin_imports",
+    "career_health_scores",
+    "career_goals",
+    "analytics_events",
+    "learning_plans",
+    "learning_items",
+    "referral_accounts",
+    "referrals",
 }
 
 
 def test_all_16_ddd_tables_registered() -> None:
     registered = set(Base.metadata.tables.keys())
     assert registered == EXPECTED_TABLES
-    assert len(registered) == 16
+    assert len(registered) == 30
 
 
 def test_every_table_uses_uuid_primary_key_and_utc_created_at() -> None:

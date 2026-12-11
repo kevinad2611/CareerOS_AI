@@ -99,3 +99,42 @@ class ResumeAnalysis(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
         server_default=text("'[]'::jsonb"),
     )
     model_used: Mapped[str] = mapped_column(String(64), nullable=False)
+
+
+class CoverLetter(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
+    __tablename__ = "cover_letters"
+    __table_args__ = (Index("idx_cover_letters_user_created", "user_id", "created_at"),)
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    resume_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("resumes.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    company_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    job_title: Mapped[str] = mapped_column(String(160), nullable=False)
+    tone: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="professional",
+        server_default=text("'professional'"),
+    )
+    language: Mapped[str] = mapped_column(
+        String(8),
+        nullable=False,
+        default="vi",
+        server_default=text("'vi'"),
+    )
+    subject_line: Mapped[str] = mapped_column(String(220), nullable=False)
+    content_markdown: Mapped[str] = mapped_column(Text, nullable=False)
+    key_highlights: Mapped[list[str]] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=list,
+        server_default=text("'[]'::jsonb"),
+    )
+    model_used: Mapped[str] = mapped_column(String(64), nullable=False)

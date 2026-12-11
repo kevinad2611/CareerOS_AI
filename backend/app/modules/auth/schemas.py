@@ -46,6 +46,7 @@ class RegisterRequest(BaseModel):
     industry_group_code: str | None = Field(default=None, max_length=64)
     industry_sector_code: str | None = Field(default=None, max_length=64)
     specialization_code: str | None = Field(default=None, max_length=64)
+    referral_code: str | None = Field(default=None, max_length=32)
 
     @field_validator("email")
     @classmethod

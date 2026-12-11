@@ -10,6 +10,7 @@ from app.core.rate_limit import rate_limit_dependency
 from app.core.security import AuthenticatedUser, get_current_user
 from app.modules.auth.service import AuthService
 from app.modules.resume.schemas import (
+    CoverLetterGenerateRequest,
     ResumeAnalyzeRequest,
     ResumeGenerateFromProfileRequest,
     ResumeJDMatchRequest,
@@ -109,6 +110,44 @@ async def match_resume_with_jd(
         user_agent=request.headers.get("user-agent"),
     )
     return build_success_envelope(result.model_dump(mode="json"), request.state.request_id)
+
+
+@router.post(
+    "/cover-letter",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(ai_resume_rate_limit), Depends(require_ai_quota)],
+)
+async def generate_cover_letter(
+    payload: CoverLetterGenerateRequest,
+    request: Request,
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    service: Annotated[ResumeService, Depends(get_resume_service)],
+) -> dict[str, object]:
+    user = await AuthService.get_user_by_supabase_uid(db, current_user.user_id)
+    result = await service.generate_cover_letter(
+        db,
+        user,
+        payload,
+        ip_address=request.client.host if request.client else None,
+        user_agent=request.headers.get("user-agent"),
+    )
+    return build_success_envelope(result.model_dump(mode="json"), request.state.request_id)
+
+
+@router.get("/cover-letters")
+async def list_cover_letters(
+    request: Request,
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    service: Annotated[ResumeService, Depends(get_resume_service)],
+) -> dict[str, object]:
+    user = await AuthService.get_user_by_supabase_uid(db, current_user.user_id)
+    items = await service.list_cover_letters(db, user.id)
+    return build_success_envelope(
+        [item.model_dump(mode="json") for item in items],
+        request.state.request_id,
+    )
 
 
 @router.get("")

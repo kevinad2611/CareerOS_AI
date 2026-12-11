@@ -43,8 +43,17 @@ from app.modules.subscription.schemas import (
 )
 
 PREMIUM_DURATION_DAYS = 30
+PROFESSIONAL_DURATION_DAYS = 30
+PROFESSIONAL_PRICE_VND = 299_000
 JOB_HUNT_PASS_DURATION_DAYS = 14
 JOB_HUNT_PASS_PRICE_VND = 49_000
+
+_TIER_RANK: dict[SubscriptionTier, int] = {
+    SubscriptionTier.FREE: 0,
+    SubscriptionTier.JOB_HUNT_PASS: 1,
+    SubscriptionTier.MONTHLY_PREMIUM: 2,
+    SubscriptionTier.PROFESSIONAL: 3,
+}
 
 
 def _is_gateway_sandbox(gateway: PaymentGateway) -> bool:
@@ -120,13 +129,11 @@ class SubscriptionService:
 
         tier = resolve_active_tier(subscription, now=now)
         entitlements = get_tier_entitlements(tier, quota_bypassed=settings.is_ai_quota_bypassed)
+        bonus_credits = int(getattr(subscription, "bonus_ai_credits", 0) or 0)
         is_paid = tier != SubscriptionTier.FREE
         is_unlimited = is_paid or settings.is_ai_quota_bypassed
-        limit = (
-            None
-            if is_unlimited
-            else (subscription.ai_quota_limit or settings.free_monthly_ai_quota)
-        )
+        base_limit = subscription.ai_quota_limit or settings.free_monthly_ai_quota
+        limit = None if is_unlimited else (base_limit + bonus_credits)
         remaining = None if limit is None else max(0, limit - used)
 
         days_remaining: int | None = None
@@ -171,6 +178,7 @@ class SubscriptionService:
             ai_quota_limit=limit,
             ai_quota_used=used,
             ai_quota_remaining=remaining,
+            bonus_ai_credits=bonus_credits,
             is_quota_enforced=not settings.is_ai_quota_bypassed,
             sandbox_mode=sandbox_mode,
             billing_cycle_month=billing_month,
@@ -224,21 +232,27 @@ class SubscriptionService:
         now = datetime.now(UTC)
 
         active_tier = resolve_active_tier(subscription, now=now)
-        if active_tier == SubscriptionTier.MONTHLY_PREMIUM:
+        target_tier = SubscriptionTier(payload.billing_tier.value)
+        if active_tier == SubscriptionTier.PROFESSIONAL:
             raise AppException(
                 code="ALREADY_PREMIUM",
-                message="Your account already has an active Monthly Premium subscription.",
+                message="Your account already has an active Professional subscription.",
                 status_code=status.HTTP_409_CONFLICT,
             )
-        if (
-            active_tier == SubscriptionTier.JOB_HUNT_PASS
-            and payload.billing_tier == BillingTier.JOB_HUNT_PASS
-        ):
+        if _TIER_RANK[target_tier] <= _TIER_RANK[active_tier]:
+            if active_tier == SubscriptionTier.MONTHLY_PREMIUM:
+                raise AppException(
+                    code="ALREADY_PREMIUM",
+                    message=(
+                        "Your account already has an active Monthly Premium subscription. "
+                        "You can upgrade to Professional (299,000 VND/month)."
+                    ),
+                    status_code=status.HTTP_409_CONFLICT,
+                )
             raise AppException(
                 code="ALREADY_ON_TIER",
                 message=(
-                    "Your Job-Hunt Pass is already active. You can upgrade to Monthly Premium "
-                    "to unlock Bilingual Portfolio, Custom Domain, and Pro Analytics."
+                    "Your current tier is already active. Please select a higher tier to upgrade."
                 ),
                 status_code=status.HTTP_409_CONFLICT,
             )
@@ -249,6 +263,10 @@ class SubscriptionService:
             amount = JOB_HUNT_PASS_PRICE_VND
             duration_days = JOB_HUNT_PASS_DURATION_DAYS
             order_info = "CareerOS AI Job-Hunt Pass 14 Days"
+        elif payload.billing_tier == BillingTier.PROFESSIONAL:
+            amount = PROFESSIONAL_PRICE_VND
+            duration_days = PROFESSIONAL_DURATION_DAYS
+            order_info = "CareerOS AI Professional 30 Days"
         else:
             amount = settings.premium_price_vnd
             duration_days = PREMIUM_DURATION_DAYS
@@ -500,6 +518,7 @@ class SubscriptionService:
         if billing_tier not in (
             BillingTier.JOB_HUNT_PASS.value,
             BillingTier.MONTHLY_PREMIUM.value,
+            BillingTier.PROFESSIONAL.value,
         ):
             billing_tier = BillingTier.MONTHLY_PREMIUM.value
 

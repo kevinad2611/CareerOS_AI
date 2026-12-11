@@ -49,7 +49,7 @@ export function DashboardKpiGrid({
 
   const activeTier = sub?.billing_tier ?? (sub?.plan === "premium" ? "monthly_premium" : "free");
   const isPaid = activeTier !== "free";
-  const isMonthlyPremium = activeTier === "monthly_premium";
+  const isMonthlyPremium = activeTier === "monthly_premium" || activeTier === "professional";
   const isJobHunt = activeTier === "job_hunt_pass";
   const isUnlimited = isPaid || (sub != null && sub.ai_quota_limit === null);
   const quotaLimit = sub?.ai_quota_limit ?? 5;
@@ -62,17 +62,20 @@ export function DashboardKpiGrid({
       : 0;
   const quotaBarClass = getQuotaBarClass(isUnlimited, quotaRemaining);
   const hasPortfolioAnalytics = Boolean(sub?.entitlements?.portfolio_analytics);
-  const tierBadgeLabel = isMonthlyPremium
-    ? locale === "vi"
-      ? "Premium Tháng"
-      : "Monthly Premium"
-    : isJobHunt
-      ? locale === "vi"
-        ? "Săn việc 14 ngày"
-        : "14-Day Pass"
-      : isUnlimited
-        ? kpi.devUnlimited
-        : kpi.freePlan;
+  const tierBadgeLabel =
+    activeTier === "professional"
+      ? "Professional"
+      : activeTier === "monthly_premium"
+        ? locale === "vi"
+          ? "Premium Tháng"
+          : "Monthly Premium"
+        : isJobHunt
+          ? locale === "vi"
+            ? "Săn việc 14 ngày"
+            : "14-Day Pass"
+          : isUnlimited
+            ? kpi.devUnlimited
+            : kpi.freePlan;
 
   const scoreTone =
     analyzedResume && typeof analyzedResume.latest_ats_score === "number"

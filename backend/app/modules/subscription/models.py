@@ -23,7 +23,7 @@ class Subscription(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __tablename__ = "subscriptions"
     __table_args__ = (
         CheckConstraint(
-            "billing_tier IN ('free', 'job_hunt_pass', 'monthly_premium')",
+            "billing_tier IN ('free', 'job_hunt_pass', 'monthly_premium', 'professional')",
             name="ck_subscriptions_billing_tier",
         ),
         Index("idx_subscriptions_status_expires", "status", "expires_at"),
@@ -58,6 +58,12 @@ class Subscription(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         nullable=True,
         default=5,
         server_default=text("5"),
+    )
+    bonus_ai_credits: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default=text("0"),
     )
     started_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

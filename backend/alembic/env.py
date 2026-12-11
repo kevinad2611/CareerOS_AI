@@ -9,14 +9,20 @@ from alembic import context
 from app.core.config import get_settings
 from app.core.database import Base, normalize_async_database_url
 
-# Import all modular monolith models to register all 16 tables on Base.metadata
+# Import all modular monolith models to register all tables on Base.metadata
 from app.modules.ai_gateway import models as ai_gateway_models  # noqa: F401
+from app.modules.analytics import models as analytics_models  # noqa: F401
 from app.modules.audit import models as audit_models  # noqa: F401
 from app.modules.auth import models as auth_models  # noqa: F401
 from app.modules.career import models as career_models  # noqa: F401
+from app.modules.interview import models as interview_models  # noqa: F401
+from app.modules.learning import models as learning_models  # noqa: F401
+from app.modules.linkedin import models as linkedin_models  # noqa: F401
 from app.modules.portfolio import models as portfolio_models  # noqa: F401
 from app.modules.profile import models as profile_models  # noqa: F401
+from app.modules.referral import models as referral_models  # noqa: F401
 from app.modules.resume import models as resume_models  # noqa: F401
+from app.modules.salary import models as salary_models  # noqa: F401
 from app.modules.subscription import models as subscription_models  # noqa: F401
 
 config = context.config

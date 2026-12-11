@@ -23,7 +23,13 @@ export function PaymentResultCard() {
 
   const isSandbox = searchParams.get("mode") === "sandbox";
   const paymentId = searchParams.get("payment_id");
-  const sandboxTier = searchParams.get("tier") === "job_hunt_pass" ? "job_hunt_pass" : "monthly_premium";
+  const rawTier = searchParams.get("tier");
+  const sandboxTier =
+    rawTier === "job_hunt_pass"
+      ? "job_hunt_pass"
+      : rawTier === "professional"
+        ? "professional"
+        : "monthly_premium";
   const sandboxGateway = (searchParams.get("gateway") ?? "vnpay").toUpperCase();
   const sandboxAmount = Number.parseInt(searchParams.get("amount") ?? "99000", 10);
 

@@ -24,7 +24,7 @@ def resolve_active_tier(
     *,
     now: datetime | None = None,
 ) -> SubscriptionTier:
-    """Resolve effective active tier (`free` | `job_hunt_pass` | `monthly_premium`)."""
+    """Resolve effective tier (`free` | `job_hunt_pass` | `monthly_premium` | `professional`)."""
     if subscription is None or subscription.status != "active":
         return SubscriptionTier.FREE
     current_time = now or datetime.now(UTC)
@@ -36,6 +36,8 @@ def resolve_active_tier(
     raw_tier = getattr(subscription, "billing_tier", None)
     if raw_tier == SubscriptionTier.JOB_HUNT_PASS.value:
         return SubscriptionTier.JOB_HUNT_PASS
+    if raw_tier == SubscriptionTier.PROFESSIONAL.value:
+        return SubscriptionTier.PROFESSIONAL
     return SubscriptionTier.MONTHLY_PREMIUM
 
 
@@ -44,6 +46,23 @@ def get_tier_entitlements(
     *,
     quota_bypassed: bool = False,
 ) -> EntitlementsSummary:
+    if tier == SubscriptionTier.PROFESSIONAL:
+        return EntitlementsSummary(
+            unlimited_ai=True,
+            bilingual_portfolio=True,
+            custom_domain=True,
+            portfolio_analytics=True,
+            priority_ai_gateway=True,
+            linkedin_import=True,
+            learning_recommendations=True,
+            salary_intelligence=True,
+            career_analytics_full=True,
+            leadership_voice_interview=True,
+            executive_salary_forecast=True,
+            executive_career_report=True,
+            executive_intelligence=True,
+            max_portfolios=2,
+        )
     if tier == SubscriptionTier.MONTHLY_PREMIUM:
         return EntitlementsSummary(
             unlimited_ai=True,
@@ -51,6 +70,14 @@ def get_tier_entitlements(
             custom_domain=True,
             portfolio_analytics=True,
             priority_ai_gateway=True,
+            linkedin_import=True,
+            learning_recommendations=True,
+            salary_intelligence=True,
+            career_analytics_full=True,
+            leadership_voice_interview=False,
+            executive_salary_forecast=False,
+            executive_career_report=False,
+            executive_intelligence=False,
             max_portfolios=2,
         )
     if tier == SubscriptionTier.JOB_HUNT_PASS:
@@ -60,6 +87,14 @@ def get_tier_entitlements(
             custom_domain=False,
             portfolio_analytics=False,
             priority_ai_gateway=False,
+            linkedin_import=False,
+            learning_recommendations=False,
+            salary_intelligence=False,
+            career_analytics_full=False,
+            leadership_voice_interview=False,
+            executive_salary_forecast=False,
+            executive_career_report=False,
+            executive_intelligence=False,
             max_portfolios=1,
         )
     return EntitlementsSummary(
@@ -68,6 +103,14 @@ def get_tier_entitlements(
         custom_domain=False,
         portfolio_analytics=False,
         priority_ai_gateway=False,
+        linkedin_import=False,
+        learning_recommendations=False,
+        salary_intelligence=False,
+        career_analytics_full=False,
+        leadership_voice_interview=False,
+        executive_salary_forecast=False,
+        executive_career_report=False,
+        executive_intelligence=False,
         max_portfolios=1,
     )
 
@@ -80,6 +123,30 @@ async def get_user_tier_and_entitlements(
     subscription = await db.scalar(select(Subscription).where(Subscription.user_id == user_id))
     tier = resolve_active_tier(subscription)
     entitlements = get_tier_entitlements(tier, quota_bypassed=settings.is_ai_quota_bypassed)
+    return tier, entitlements
+
+
+async def require_entitlement(
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    *,
+    flag: str,
+    required_tier: SubscriptionTier,
+    message: str,
+) -> tuple[SubscriptionTier, EntitlementsSummary]:
+    """Enforce plan-level feature entitlement, raising HTTP 402 with an explicit tier code."""
+    tier, entitlements = await get_user_tier_and_entitlements(db, user_id)
+    if not bool(getattr(entitlements, flag, False)):
+        error_code = (
+            "FEATURE_REQUIRES_PROFESSIONAL"
+            if required_tier == SubscriptionTier.PROFESSIONAL
+            else "FEATURE_REQUIRES_PREMIUM"
+        )
+        raise AppException(
+            code=error_code,
+            message=message,
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+        )
     return tier, entitlements
 
 
@@ -109,22 +176,29 @@ async def enforce_ai_quota_for_user(db: AsyncSession, user_id: uuid.UUID) -> Non
         select(Subscription).where(Subscription.user_id == user_id)
     )
     tier = resolve_active_tier(subscription)
-    if tier in (SubscriptionTier.JOB_HUNT_PASS, SubscriptionTier.MONTHLY_PREMIUM):
+    if tier in (
+        SubscriptionTier.JOB_HUNT_PASS,
+        SubscriptionTier.MONTHLY_PREMIUM,
+        SubscriptionTier.PROFESSIONAL,
+    ):
         return
 
-    limit = (
+    base_limit = (
         subscription.ai_quota_limit
         if subscription is not None and subscription.ai_quota_limit is not None
         else settings.free_monthly_ai_quota
     )
+    bonus = int(getattr(subscription, "bonus_ai_credits", 0) or 0) if subscription else 0
+    limit = base_limit + bonus
     used = await count_monthly_ai_usage(db, user_id)
     if used >= limit:
         raise AppException(
             code="AI_QUOTA_EXCEEDED",
             message=(
                 f"Bạn đã sử dụng hết {limit}/{limit} lượt AI miễn phí trong tháng này. "
-                "Nâng cấp Gói Săn việc Ngắn hạn (49.000 VNĐ/14 ngày) hoặc Premium Tháng "
-                "(99.000 VNĐ/30 ngày) để dùng AI không giới hạn."
+                "Nâng cấp Gói Săn việc Ngắn hạn (49.000 VNĐ/14 ngày), Premium Tháng "
+                "(99.000 VNĐ/30 ngày) hoặc Professional (299.000 VNĐ/30 ngày) "
+                "để dùng AI không giới hạn."
             ),
             status_code=status.HTTP_402_PAYMENT_REQUIRED,
         )

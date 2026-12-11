@@ -15,6 +15,12 @@ class AIFeature(StrEnum):
     CV_REWRITE = "cv_rewrite"
     SKILL_GAP_ANALYSIS = "skill_gap_analysis"
     TEXT_CLASSIFICATION = "text_classification"
+    INTERVIEW_COACH = "interview_coach"
+    INTERVIEW_EVALUATION = "interview_evaluation"
+    SALARY_INTELLIGENCE = "salary_intelligence"
+    COVER_LETTER = "cover_letter"
+    LINKEDIN_NORMALIZE = "linkedin_normalize"
+    LEARNING_RECOMMENDATION = "learning_recommendation"
 
 
 class AIProviderName(StrEnum):

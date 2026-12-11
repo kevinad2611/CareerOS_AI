@@ -6,6 +6,11 @@ const PROTECTED_PREFIXES = [
   "/resume",
   "/career",
   "/portfolio",
+  "/interview",
+  "/salary",
+  "/learning",
+  "/analytics",
+  "/referral",
   "/billing",
 ];
 
@@ -38,6 +43,11 @@ export const config = {
     "/resume/:path*",
     "/career/:path*",
     "/portfolio/:path*",
+    "/interview/:path*",
+    "/salary/:path*",
+    "/learning/:path*",
+    "/analytics/:path*",
+    "/referral/:path*",
     "/billing/:path*",
   ],
 };

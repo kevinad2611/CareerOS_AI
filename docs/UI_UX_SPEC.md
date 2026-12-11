@@ -192,3 +192,16 @@ Hỗ trợ mặc định **Light Mode** sạch sẽ cho công việc và tùy ch
 | **Toast Notification** | Dùng `Sonner` (tích hợp Shadcn) cố định góc dưới phải trên desktop / trên cùng trên mobile; thời gian hiển thị 4 giây (6 giây cho lỗi); dùng cho Save Profile, Upload xong, Copy Link, Lỗi API. |
 | **Quota Limit Warning** | **Cảnh báo sớm:** Khi user Free còn `1/5` lượt, hiện Banner màu `warning` ở đầu trang AI. **Chặn hạn mức:** Khi đã dùng `5/5` lượt hoặc API trả HTTP `402`, mở ngay **Upgrade Paywall Modal** giải thích rõ lý do và cho chọn VNPay/MoMo trong 1 cú bấm. |
 | **Mobile-first Responsive** | Dưới `1024px`: Sidebar thu gọn thành Hamburger Drawer (`Sheet`); các bảng dữ liệu (History, Billing, Skill Gap) tự chuyển thành danh sách Card dọc; thanh hành động chính ghim ở đáy màn hình khi cần. |
+
+---
+
+## 5. Giao diện Mở rộng Growth v2.1 (Releases 2.0 – 2.5)
+- **Sidebar 2 nhóm (`DashboardShell.tsx`):** *Nền tảng Lõi* (`/dashboard`, `/profile`, `/resume`, `/career`, `/portfolio`) và *Tăng trưởng (Growth v2.1)* (`/interview`, `/salary`, `/learning`, `/analytics`, `/referral`, `/billing`).
+- **`/interview` (`InterviewCoachWorkspace`):** Chọn vòng (`HR` / `Technical` / `Leadership` / `Voice`), nút đọc câu hỏi (TTS) & thu âm giọng nói (Web Speech API), thẻ Rubric 4 tiêu chí và thẻ Kế hoạch cải thiện.
+- **`/salary` (`SalaryIntelligenceWorkspace`):** 4 thẻ dải lương `Min / Median / P75 / Max` (VNĐ/tháng), danh sách Skill ROI, thẻ Promotion Forecast và chuỗi xu hướng lương + kịch bản đàm phán.
+- **`/resume?tab=cover-letter` (`CoverLetterPanel`) & `/profile` (`LinkedInImportCard`):** Tab tạo Thư ứng tuyển AI chuẩn Zero Hallucination + Khối tải LinkedIn PDF/Text và đồng bộ Diff 1-click ngay đầu trang Hồ sơ.
+- **`/learning` (`LearningEngineWorkspace`), `/analytics` (`CareerAnalyticsWorkspace`), `/referral` (`ReferralWorkspace`) & `/billing` (4 gói gồm `Professional 299.000 VNĐ/30 ngày`):** Hoàn toàn song ngữ VI/EN, đồng bộ Shadcn/UI và responsive mobile-first.
+- **Chuẩn hóa UI 4 Gói Dịch vụ Không Mơ Hồ (P8.7):**
+  - `DashboardShell`: Thẻ trạng thái gói hiện tại ở chân Sidebar + badge `Premium` (`/salary`, `/learning`) và `Lite` (`/analytics`) phản ánh đúng quyền lợi tài khoản.
+  - Landing Page (`PricingSection` 4 cột) và `/billing` (`BillingWorkspace` + `TierComparisonMatrix` 13 dòng × 4 cột) hiển thị nhất quán từng quyền lợi và nhật ký tiêu hao AI 1:1.
+  - `TierFeatureGateCard` & `UpgradePaywallModal` (`requiredTier: "any" | "monthly_premium" | "professional"`) hiển thị rõ ràng ranh giới khóa/mở trên `/interview`, `/salary`, `/profile` (LinkedIn), `/learning`, và `/analytics` (kèm nút xuất Báo cáo Executive `.md` cho gói Professional).

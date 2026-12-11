@@ -67,5 +67,47 @@ class ModelRouter:
                 fallback_model=settings.gemini_model_primary,
                 timeout_seconds=3.0,
             ),
+            AIFeature.INTERVIEW_COACH: ModelRoute(
+                primary_provider=AIProviderName.OPENAI,
+                primary_model=settings.openai_model_primary,
+                fallback_provider=AIProviderName.ANTHROPIC,
+                fallback_model=settings.anthropic_model_primary,
+                timeout_seconds=timeout,
+            ),
+            AIFeature.INTERVIEW_EVALUATION: ModelRoute(
+                primary_provider=AIProviderName.ANTHROPIC,
+                primary_model=settings.anthropic_model_primary,
+                fallback_provider=AIProviderName.OPENAI,
+                fallback_model=settings.openai_model_primary,
+                timeout_seconds=timeout,
+            ),
+            AIFeature.SALARY_INTELLIGENCE: ModelRoute(
+                primary_provider=AIProviderName.GOOGLE,
+                primary_model=settings.gemini_model_primary,
+                fallback_provider=AIProviderName.ANTHROPIC,
+                fallback_model=settings.anthropic_model_primary,
+                timeout_seconds=timeout,
+            ),
+            AIFeature.COVER_LETTER: ModelRoute(
+                primary_provider=AIProviderName.ANTHROPIC,
+                primary_model=settings.anthropic_model_primary,
+                fallback_provider=AIProviderName.OPENAI,
+                fallback_model=settings.openai_model_primary,
+                timeout_seconds=timeout,
+            ),
+            AIFeature.LINKEDIN_NORMALIZE: ModelRoute(
+                primary_provider=AIProviderName.GOOGLE,
+                primary_model=settings.gemini_model_primary,
+                fallback_provider=AIProviderName.ANTHROPIC,
+                fallback_model=settings.anthropic_model_primary,
+                timeout_seconds=timeout,
+            ),
+            AIFeature.LEARNING_RECOMMENDATION: ModelRoute(
+                primary_provider=AIProviderName.GOOGLE,
+                primary_model=settings.gemini_model_primary,
+                fallback_provider=AIProviderName.ANTHROPIC,
+                fallback_model=settings.anthropic_model_primary,
+                timeout_seconds=timeout,
+            ),
         }
         return routing_table[feature]

@@ -1,6 +1,6 @@
 "use client";
 
-import { FileCheck2, FileSearch, FileText, Sparkles, Upload } from "lucide-react";
+import { FileCheck2, FileSearch, FileText, Mail, Sparkles, Upload } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -30,6 +30,7 @@ import {
 } from "../hooks/use-resume";
 import type { ResumeAnalysis } from "../schemas";
 import { AnalysisResultsGrid } from "./AnalysisResultsGrid";
+import { CoverLetterPanel } from "./CoverLetterPanel";
 import { JobMatchPanel } from "./JobMatchPanel";
 import { ProfileCvGeneratorPanel } from "./ProfileCvGeneratorPanel";
 import { ResumeUploadDropzone } from "./ResumeUploadDropzone";
@@ -48,12 +49,16 @@ export function ResumeAnalyzerWorkspace() {
   const analyzeMutation = useAnalyzeResumeMutation();
 
   const initialTab =
-    searchParams.get("tab") === "jd-match"
-      ? "jd-match"
-      : searchParams.get("tab") === "generate"
-        ? "generate"
-        : "analyze";
-  const [activeTab, setActiveTab] = useState<"analyze" | "generate" | "jd-match">(initialTab);
+    searchParams.get("tab") === "cover-letter"
+      ? "cover-letter"
+      : searchParams.get("tab") === "jd-match"
+        ? "jd-match"
+        : searchParams.get("tab") === "generate"
+          ? "generate"
+          : "analyze";
+  const [activeTab, setActiveTab] = useState<
+    "analyze" | "generate" | "jd-match" | "cover-letter"
+  >(initialTab);
   const [selectedResumeId, setSelectedResumeId] = useState<string | null>(null);
   const [targetRole, setTargetRole] = useState("");
   const [outputLanguage, setOutputLanguage] = useState<Locale>(locale);
@@ -117,7 +122,7 @@ export function ResumeAnalyzerWorkspace() {
         />
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-3" role="tablist">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" role="tablist">
         <button
           type="button"
           role="tab"
@@ -163,6 +168,21 @@ export function ResumeAnalyzerWorkspace() {
           <FileSearch className="h-4 w-4" />
           {t.tabs.jdMatch}
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "cover-letter"}
+          onClick={() => setActiveTab("cover-letter")}
+          className={cn(
+            "flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold transition-all",
+            activeTab === "cover-letter"
+              ? "border-primary bg-primary text-white shadow-sm"
+              : "border-border bg-surface text-text-secondary hover:border-primary/40 hover:text-foreground",
+          )}
+        >
+          <Mail className="h-4 w-4" />
+          {locale === "vi" ? "Thư ứng tuyển AI" : "AI Cover Letter"}
+        </button>
       </div>
 
       {activeTab === "generate" ? (
@@ -177,6 +197,14 @@ export function ResumeAnalyzerWorkspace() {
         <JobMatchPanel
           resumes={resumesQuery.data ?? []}
           onQuotaExceeded={() => setPaywallOpen(true)}
+        />
+      ) : activeTab === "cover-letter" ? (
+        <CoverLetterPanel
+          resumes={resumesQuery.data ?? []}
+          onQuotaExceeded={(reason) => {
+            setPaywallReason(reason);
+            setPaywallOpen(true);
+          }}
         />
       ) : (
         <>

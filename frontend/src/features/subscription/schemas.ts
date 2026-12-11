@@ -2,8 +2,13 @@ import { z } from "zod";
 
 export const paymentGatewaySchema = z.enum(["vnpay", "momo"]);
 export const subscriptionPlanSchema = z.enum(["free", "premium"]);
-export const billingTierSchema = z.enum(["job_hunt_pass", "monthly_premium"]);
-export const subscriptionTierSchema = z.enum(["free", "job_hunt_pass", "monthly_premium"]);
+export const billingTierSchema = z.enum(["job_hunt_pass", "monthly_premium", "professional"]);
+export const subscriptionTierSchema = z.enum([
+  "free",
+  "job_hunt_pass",
+  "monthly_premium",
+  "professional",
+]);
 
 export const entitlementsSummarySchema = z.object({
   unlimited_ai: z.boolean().default(false),
@@ -11,6 +16,14 @@ export const entitlementsSummarySchema = z.object({
   custom_domain: z.boolean().default(false),
   portfolio_analytics: z.boolean().default(false),
   priority_ai_gateway: z.boolean().default(false),
+  linkedin_import: z.boolean().default(false),
+  learning_recommendations: z.boolean().default(false),
+  salary_intelligence: z.boolean().default(false),
+  career_analytics_full: z.boolean().default(false),
+  leadership_voice_interview: z.boolean().default(false),
+  executive_salary_forecast: z.boolean().default(false),
+  executive_career_report: z.boolean().default(false),
+  executive_intelligence: z.boolean().default(false),
   max_portfolios: z.number().int().default(1),
 });
 
@@ -42,6 +55,7 @@ export const subscriptionStatusSchema = z.object({
   ai_quota_limit: z.number().int().nullable(),
   ai_quota_used: z.number().int(),
   ai_quota_remaining: z.number().int().nullable(),
+  bonus_ai_credits: z.number().int().optional().default(0),
   is_quota_enforced: z.boolean().optional().default(true),
   sandbox_mode: z.boolean().optional().default(false),
   billing_cycle_month: z.string(),
@@ -54,6 +68,14 @@ export const subscriptionStatusSchema = z.object({
     custom_domain: false,
     portfolio_analytics: false,
     priority_ai_gateway: false,
+    linkedin_import: false,
+    learning_recommendations: false,
+    salary_intelligence: false,
+    career_analytics_full: false,
+    leadership_voice_interview: false,
+    executive_salary_forecast: false,
+    executive_career_report: false,
+    executive_intelligence: false,
     max_portfolios: 1,
   }),
   recent_ai_usage: z.array(aiUsageHistoryItemSchema).optional().default([]),

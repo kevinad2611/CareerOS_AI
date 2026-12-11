@@ -445,8 +445,8 @@ Response thành công trả JSON envelope `{ "data": ..., "meta": { "request_id"
 - **Semi-structured Data:** `JSONB` kèm `GIN` index khi cần tìm kiếm.
 - **Đồng bộ tên cột gốc DDD v1.0:** Giữ nguyên 100% các cột định nghĩa trong `04_DDD_CareerOS_AI_v1.0.md` và mở rộng các cột bổ trợ phục vụ thực thi production.
 
-### 5.2 Thứ tự Migration Alembic bắt buộc (11 bước)
-`001_users` -> `002_profiles` -> `003_resume` -> `004_portfolio` -> `005_career` -> `006_subscription` -> `007_audit` -> `008_profile_avatar` -> `009_career_taxonomy` -> `010_portfolio_language` -> `011_tiers_portfolio_analytics` (`subscriptions.billing_tier`, `ai_usage_logs.billable`, `portfolios.custom_domain/view_count/qr_scan_count/last_viewed_at`)
+### 5.2 Thứ tự Migration Alembic bắt buộc (12 bước — 30 bảng chuẩn DDD)
+`001_users` -> `002_profiles` -> `003_resume` -> `004_portfolio` -> `005_career` -> `006_subscription` -> `007_audit` -> `008_profile_avatar` -> `009_career_taxonomy` -> `010_portfolio_language` -> `011_tiers_portfolio_analytics` -> `012_growth_v21_platform` (14 bảng Growth v2.1: `interview_sessions`, `interview_questions`, `interview_answers`, `salary_reports`, `skill_roi_items`, `cover_letters`, `linkedin_imports`, `career_health_scores`, `career_goals`, `analytics_events`, `learning_plans`, `learning_items`, `referral_accounts`, `referrals` + `subscriptions.bonus_ai_credits` & gói `professional`)
 
 ### 5.3 Chi tiết Schema 16 bảng
 
@@ -527,7 +527,7 @@ Response thành công trả JSON envelope `{ "data": ..., "meta": { "request_id"
   - Tự động hỗ trợ `rediss://` (Upstash TLS) và bỏ qua an toàn khi Redis offline ở môi trường `development`.
 - **Input & File Security:** Validate 100% đầu vào bằng **Zod** (Frontend) và **Pydantic v2** (Backend); kiểm tra magic bytes của file PDF/DOCX trước khi lưu R2; xác thực ảnh đại diện bằng `Pillow` (`verify()` chỉ cho phép JPEG/PNG/WebP ≤ 5MB, từ chối SVG/HTML trả `422`, cắt vuông `512×512` và loại bỏ toàn bộ EXIF/GPS); tạo tên file UUID ngẫu nhiên trên R2 và kiểm tra `Path.is_relative_to()` cho local dev fallback để chống Path Traversal.
 - **Transport & Headers:** Bắt buộc **TLS 1.3** (Cloudflare Full Strict); cấu hình CORS whitelist đúng domain frontend; Security Headers (`HSTS`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `CSP`).
-- **Payment Integrity:** Xác thực chữ ký HMAC-SHA512 (VNPay) / HMAC-SHA256 (MoMo), xác minh đúng số tiền `99000` VND, dùng `idempotency_key` + `SELECT ... FOR UPDATE` chống cộng trùng, Celery retry tối đa 5 lần với exponential backoff khi đồng bộ hóa đơn bị lỗi mạng, ghi log 100% vào `audit_logs`.
+- **Payment Integrity & 4-Tier Entitlement Enforcement (P8.7):** Xác thực chữ ký HMAC-SHA512 (VNPay) / HMAC-SHA256 (MoMo), xác minh chính xác số tiền theo gói (`49000` / `99000` / `299000` VND), dùng `idempotency_key` + `SELECT ... FOR UPDATE` chống cộng trùng, Celery retry tối đa 5 lần khi lỗi mạng và ghi log 100% vào `audit_logs`. Toàn bộ 14 cờ quyền lợi (`EntitlementsSummary`) được định nghĩa duy nhất tại `subscription/quota.py` (`get_tier_entitlements` + `require_entitlement`), thực thi nhất quán HTTP `402` (`AI_QUOTA_EXCEEDED`, `FEATURE_REQUIRES_PREMIUM`, `FEATURE_REQUIRES_PROFESSIONAL`) trên `portfolio`, `interview`, `salary`, `linkedin`, `learning`, và `analytics`.
 
 ### 6.2 Môi trường triển khai, Backup, Rollback & DR (Runbook v1.0)
 - **Môi trường:**

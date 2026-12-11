@@ -11,8 +11,11 @@ import {
 } from "./schemas";
 
 export async function fetchSubscriptionStatus(): Promise<SubscriptionStatus> {
-  const data = await apiRequest<unknown>("/subscription/status", { method: "GET" });
-  return subscriptionStatusSchema.parse(data);
+  const res = await apiRequest("/subscription/status", {
+    method: "GET",
+    schema: subscriptionStatusSchema,
+  });
+  return res.data;
 }
 
 export async function createCheckoutSession(payload: {
@@ -20,25 +23,27 @@ export async function createCheckoutSession(payload: {
   billing_tier?: BillingTier;
   return_url?: string;
 }): Promise<CheckoutResponse> {
-  const data = await apiRequest<unknown>("/subscription/checkout", {
+  const res = await apiRequest("/subscription/checkout", {
     method: "POST",
-    body: JSON.stringify({
+    body: {
       plan: "premium",
       billing_tier: payload.billing_tier ?? "monthly_premium",
       gateway: payload.gateway,
       return_url: payload.return_url,
-    }),
+    },
+    schema: checkoutResponseSchema,
   });
-  return checkoutResponseSchema.parse(data);
+  return res.data;
 }
 
 export async function devCompletePaymentRequest(payload: {
   payment_id: string;
   outcome: "succeeded" | "failed";
 }): Promise<WebhookAck> {
-  const data = await apiRequest<unknown>("/subscription/dev/complete-payment", {
+  const res = await apiRequest("/subscription/dev/complete-payment", {
     method: "POST",
-    body: JSON.stringify(payload),
+    body: payload,
+    schema: webhookAckSchema,
   });
-  return webhookAckSchema.parse(data);
+  return res.data;
 }

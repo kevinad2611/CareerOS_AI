@@ -230,3 +230,34 @@
   - **Phân quyền vận hành thật cho 3 gói & Dev Sandbox Checkout:** Phân biệt rõ `free` (5 lượt/tháng, 1 Portfolio), `job_hunt_pass` (49.000đ/14 ngày, AI không giới hạn, 1 Portfolio, cho phép nâng cấp lên `monthly_premium`), và `monthly_premium` (99.000đ/30 ngày, AI không giới hạn, 2 Portfolio VI & EN độc lập, `PATCH /api/v1/portfolio/{id}/custom-domain`, đếm thật `view_count` & `qr_scan_count` qua `?src=qr` trong `GET /portfolio/public/{slug}`); thêm `POST /api/v1/subscription/dev/complete-payment` (chặn `403` ngoài `development`) để kiểm thử chuyển gói ngay trên trình duyệt.
   - **Đồng bộ giao diện toàn dự án:** Landing Page (`PricingSection` 3 cột), `UpgradePaywallModal` (chọn 49k/99k + chế độ khóa tính năng Premium), `BillingWorkspace` (nhật ký tiêu hao AI thực tế 1:1 + badge gói đang dùng), `PaymentResultCard` (Dev Sandbox confirm), `DashboardKpiGrid` (badge 3 gói + lượt xem/QR), `PortfolioBuilderWorkspace` + `PortfolioProPanel` (khóa song ngữ, Custom Domain + DNS CNAME, Pro Analytics).
   - *Verify:* `alembic upgrade head -> 011_tiers_portfolio_analytics (head)`, `ruff check .` (0 lỗi), `pytest -q` (`68/68 passed`), `npx tsc --noEmit` (0 lỗi), `npm run lint` (0 lỗi), `npm run build` (`15/15` routes).
+
+---
+
+## Phase 8: Growth v2.1 Enterprise-Ready Platform (Releases 2.0 – 2.5 theo `docs/07`–`docs/13`)
+- [x] **P8.1 (Database Migration `012_growth_v21_platform` & 30-Table DDD Compliance):**
+  - Tạo mới 14 bảng chuẩn DDD (`interview_sessions`, `interview_questions`, `interview_answers`, `salary_reports`, `skill_roi_items`, `cover_letters`, `linkedin_imports`, `career_health_scores`, `career_goals`, `analytics_events`, `learning_plans`, `learning_items`, `referral_accounts`, `referrals`) + bổ sung `subscriptions.bonus_ai_credits` & gói `professional` (`299.000 VNĐ/30 ngày`).
+- [x] **P8.2 (Release 2.0 — AI Interview Coach | FR-101..105):**
+  - Backend `backend/app/modules/interview/` (`POST/GET /interview/sessions`, `/answers`, `/complete`, tính đúng 1 lượt AI cho cả phiên); Frontend `/interview` hỗ trợ HR / Technical / Leadership / Voice (Web Speech API đọc câu hỏi & nhận giọng nói), Rubric 4 tiêu chí và Kế hoạch cải thiện.
+- [x] **P8.3 (Release 2.1 — Salary Intelligence | FR-201..204):**
+  - Backend `backend/app/modules/salary/` (`POST /salary/analyze`, `GET /salary/reports`); Frontend `/salary` hiển thị khung lương `Min/Median/P75/Max` VNĐ, Skill ROI, Promotion Forecast, Compensation Trends 2024–2028 và Kịch bản đàm phán.
+- [x] **P8.4 (Release 2.2 — AI Cover Letter & Release 2.3 — LinkedIn Profile Import | FR-301..303):**
+  - Backend `POST/GET /resume/cover-letter(s)` + Frontend tab thứ 4 **`Thư ứng tuyển AI`** trong `/resume` (Zero Hallucination, sao chép & tải `.md`).
+  - Backend `backend/app/modules/linkedin/` (`POST /linkedin/import-text`, `/import-pdf`, `/sync/{id}`) + Frontend `LinkedInImportCard` ngay trên `/profile` (chuẩn hóa, hiển thị Diff và đồng bộ 1-click).
+- [x] **P8.5 (Release 2.4 — Career Analytics | FR-401..404 & Learning Recommendation Engine):**
+  - Backend `backend/app/modules/analytics/` (`GET /analytics/overview`, `POST/PATCH/DELETE /analytics/goals`, `POST /analytics/events`) tính Career Health Score (5 trụ cột), Career Success Score (4 trụ cột), North Star Metric (*Monthly Career Growth Sessions*) và Career Alerts; Frontend `/analytics`.
+  - Backend `backend/app/modules/learning/` (`POST /learning/recommendations`, `GET /learning/plans`, `PATCH /learning/items/{id}`) gợi ý khóa học/chứng chỉ từ Microsoft Learn, Coursera, Udemy, AWS Skill Builder, Google Career Certificates; Frontend `/learning`.
+- [x] **P8.6 (Release 2.5 — Referral Program & Professional Tier 299k):**
+  - Backend `backend/app/modules/referral/` (`GET /referral/me`, `POST /referral/apply`) + tích hợp `?ref=` trên `/register` tự động thưởng `+7 ngày Premium` & `+5 lượt AI` cho người mời, `+3 lượt AI` cho người được mời; Frontend `/referral` & bổ sung gói **Professional (299.000 VNĐ/30 ngày)** trên `/billing`.
+  - *Verify:* `alembic upgrade head -> 012_growth_v21_platform (head)`, `ruff check .` (0 lỗi), `pytest -q` (`72/72 passed`), `npx tsc --noEmit` (0 lỗi), `npm run lint` (0 lỗi), `npm run build` (`20/20` routes).
+- [x] **P8.7 (Chuẩn hóa Phân quyền & Giao diện 4 Gói Dịch vụ Không Mơ Hồ — Free / Săn việc 49k / Premium Tháng 99k / Professional 299k):**
+  - **Backend Single-Source-of-Truth (`subscription/quota.py`, `subscription/schemas.py`):** Mở rộng `EntitlementsSummary` đủ 14 cờ quyền lợi rõ ràng và bổ sung helper `require_entitlement(...)` (HTTP `402` với mã `FEATURE_REQUIRES_PREMIUM` / `FEATURE_REQUIRES_PROFESSIONAL`). Thực thi nghiêm ngặt trên toàn bộ Growth API:
+    + **Miễn phí (`0đ`):** 5 lượt AI/tháng (+ Referral), trải nghiệm lõi (CV ATS, JD Match, Cover Letter, Lộ trình 12T, Phỏng vấn HR/Tech văn bản), 1 Portfolio, xem trước Career Health Score & Referral.
+    + **Săn việc Ngắn hạn (`49.000đ/14 ngày`):** AI không giới hạn 14 ngày cho toàn bộ luồng Săn việc lõi + 1 Portfolio (khóa Growth Premium+: 2 bản Portfolio, Custom Domain, LinkedIn Sync, Learning Engine, Salary Intelligence, Full Career Analytics).
+    + **Premium Tháng (`99.000đ/30 ngày`):** Toàn bộ Săn việc 30 ngày + 2 bản Portfolio VI & EN + Custom Domain + Pro Analytics + LinkedIn Sync + Learning Engine + Salary Intelligence (`Junior → Lead`: Benchmark/Skill ROI/Trends) + Full Career Analytics (Health, Success, Alerts, Goals).
+    + **Professional (`299.000đ/30 ngày`):** Toàn bộ Premium Tháng + Phỏng vấn Leadership & Voice + cấp bậc `Manager / Director` + Khung lương `Manager / Director` + Promotion Forecast + Negotiation Playbook + Xuất Báo cáo Executive Career Analytics (`.md`).
+  - **Frontend UI & UX Đồng bộ 4 Gói:**
+    + `DashboardShell.tsx`: Thẻ trạng thái gói đang dùng tại chân Sidebar + badge `Premium` / `Lite` trên menu Growth.
+    + `UpgradePaywallModal.tsx` + `TierFeatureGateCard.tsx`: Hỗ trợ phân tầng `any` / `monthly_premium` / `professional` và hiển thị thẻ khóa quyền lợi nhất quán.
+    + `PricingSection.tsx` (Landing Page 4 cột) & `BillingWorkspace.tsx` + `TierComparisonMatrix.tsx`: Bảng so sánh chi tiết 13 dòng quyền lợi × 4 gói + danh mục tiêu hao 1:1 bao phủ toàn bộ Growth v2.1.
+    + Gắn nhãn/khóa đúng gói trên 5 trang Growth: `/interview` (Leadership/Voice/Manager -> Pro), `/salary` (Free/Job-Hunt -> Premium gate; Premium -> Pro gate cho Manager/Director, Promotion Forecast & Negotiation), `/profile` LinkedIn (Premium gate), `/learning` (Premium gate), `/analytics` (Preview Health Score cho Free/Job-Hunt; Full cho Premium; nút xuất Báo cáo Executive `.md` cho Professional).
+  - *Verify:* `ruff check .` (0 lỗi), `pytest -q` (`75/75 passed`), `npx tsc --noEmit` (0 lỗi), `npm run lint` (0 lỗi), `npm run build` (`20/20` routes).

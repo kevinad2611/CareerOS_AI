@@ -1,25 +1,35 @@
 "use client";
 
 import {
+  BarChart3,
+  BookOpen,
   Compass,
   CreditCard,
+  Crown,
+  DollarSign,
   FileText,
+  Gift,
   Globe,
   LayoutDashboard,
+  Lock,
   LogOut,
   Menu,
+  Mic,
   Sparkles,
   User,
   X,
+  Zap,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { LanguageSwitcher } from "@/components/shared/LanguageSwitcher";
 import { UserAvatar } from "@/components/shared/UserAvatar";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useLogoutMutation } from "@/features/auth/hooks/use-auth";
 import { useUserProfileQuery } from "@/features/profile/hooks/use-profile";
+import { useSubscriptionStatusQuery } from "@/features/subscription/hooks/use-subscription";
 import { getCommonDict, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -32,17 +42,45 @@ export function DashboardShell({ children }: DashboardShellProps) {
   const router = useRouter();
   const logoutMutation = useLogoutMutation();
   const profileQuery = useUserProfileQuery();
+  const subscriptionQuery = useSubscriptionStatusQuery();
   const { locale } = useI18n();
   const t = getCommonDict(locale);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const navItems = [
-    { href: "/dashboard", label: t.nav.dashboard, icon: LayoutDashboard },
-    { href: "/profile", label: t.nav.profile, icon: User },
-    { href: "/resume", label: t.nav.resume, icon: FileText },
-    { href: "/career", label: t.nav.career, icon: Compass },
-    { href: "/portfolio", label: t.nav.portfolio, icon: Globe },
-    { href: "/billing", label: t.nav.billing, icon: CreditCard },
+  const sub = subscriptionQuery.data;
+  const activeTier = sub?.billing_tier ?? "free";
+  const ent = sub?.entitlements;
+
+  const coreNavItems = [
+    { href: "/dashboard", label: t.nav.dashboard, icon: LayoutDashboard, badge: null },
+    { href: "/profile", label: t.nav.profile, icon: User, badge: null },
+    { href: "/resume", label: t.nav.resume, icon: FileText, badge: null },
+    { href: "/career", label: t.nav.career, icon: Compass, badge: null },
+    { href: "/portfolio", label: t.nav.portfolio, icon: Globe, badge: null },
+  ] as const;
+
+  const growthNavItems = [
+    { href: "/interview", label: t.nav.interview, icon: Mic, badge: null },
+    {
+      href: "/salary",
+      label: t.nav.salary,
+      icon: DollarSign,
+      badge: sub && !ent?.salary_intelligence ? "Premium" : null,
+    },
+    {
+      href: "/learning",
+      label: t.nav.learning,
+      icon: BookOpen,
+      badge: sub && !ent?.learning_recommendations ? "Premium" : null,
+    },
+    {
+      href: "/analytics",
+      label: t.nav.analytics,
+      icon: BarChart3,
+      badge: sub && !ent?.career_analytics_full ? "Lite" : null,
+    },
+    { href: "/referral", label: t.nav.referral, icon: Gift, badge: null },
+    { href: "/billing", label: t.nav.billing, icon: CreditCard, badge: null },
   ] as const;
 
   async function handleLogout() {
@@ -53,28 +91,104 @@ export function DashboardShell({ children }: DashboardShellProps) {
     }
   }
 
+  const renderLink = (item: {
+    href: string;
+    label: string;
+    icon: typeof LayoutDashboard;
+    badge: string | null;
+  }) => {
+    const Icon = item.icon;
+    const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        onClick={() => setMobileMenuOpen(false)}
+        className={cn(
+          "flex min-h-[40px] items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+          active
+            ? "bg-primary-soft text-primary"
+            : "text-text-secondary hover:bg-surface-muted hover:text-foreground",
+        )}
+      >
+        <span className="flex min-w-0 items-center gap-3">
+          <Icon className="h-4 w-4 shrink-0" />
+          <span className="truncate">{item.label}</span>
+        </span>
+        {item.badge ? (
+          <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-border bg-surface-muted px-1.5 py-0.5 text-[10px] font-semibold text-text-muted">
+            {item.badge === "Premium" ? <Lock className="h-2.5 w-2.5" /> : null}
+            {item.badge}
+          </span>
+        ) : null}
+      </Link>
+    );
+  };
+
+  const tierLabel = t.shell.tierNames[activeTier];
+  const tierCard = (
+    <Link
+      href="/billing"
+      onClick={() => setMobileMenuOpen(false)}
+      className={cn(
+        "mb-2 block rounded-lg border p-2.5 transition-colors hover:opacity-95",
+        activeTier === "professional"
+          ? "border-ai-accent/40 bg-ai-soft/60"
+          : activeTier === "monthly_premium"
+            ? "border-primary/30 bg-primary-soft"
+            : activeTier === "job_hunt_pass"
+              ? "border-warning/40 bg-warning/5"
+              : "border-border bg-surface-muted/60",
+      )}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] font-medium text-text-muted">
+          {t.shell.currentPlanLabel}
+        </span>
+        <Badge
+          variant={
+            activeTier === "professional" || activeTier === "monthly_premium"
+              ? "ai"
+              : activeTier === "job_hunt_pass"
+                ? "warning"
+                : "outline"
+          }
+          className="gap-1 text-[10px]"
+        >
+          {activeTier === "professional" ? <Crown className="h-2.5 w-2.5" /> : null}
+          {activeTier === "job_hunt_pass" ? <Zap className="h-2.5 w-2.5" /> : null}
+          {tierLabel}
+        </Badge>
+      </div>
+      <div className="mt-1 flex items-center justify-between text-[11px]">
+        <span className="text-text-secondary">
+          {sub
+            ? sub.ai_quota_limit === null
+              ? sub.days_remaining !== null && sub.days_remaining !== undefined
+                ? locale === "vi"
+                  ? `Còn ${sub.days_remaining} ngày · AI ∞`
+                  : `${sub.days_remaining}d left · AI ∞`
+                : "AI ∞"
+              : locale === "vi"
+                ? `${sub.ai_quota_remaining ?? 0}/${sub.ai_quota_limit} lượt AI`
+                : `${sub.ai_quota_remaining ?? 0}/${sub.ai_quota_limit} AI credits`
+            : "—"}
+        </span>
+        <span className="font-semibold text-primary">{t.shell.managePlan} →</span>
+      </div>
+    </Link>
+  );
+
   const navContent = (
-    <nav className="flex flex-1 flex-col gap-1 px-3 py-4">
-      {navItems.map((item) => {
-        const Icon = item.icon;
-        const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            onClick={() => setMobileMenuOpen(false)}
-            className={cn(
-              "flex min-h-[44px] items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-              active
-                ? "bg-primary-soft text-primary"
-                : "text-text-secondary hover:bg-surface-muted hover:text-foreground",
-            )}
-          >
-            <Icon className="h-4 w-4 shrink-0" />
-            <span>{item.label}</span>
-          </Link>
-        );
-      })}
+    <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-4">
+      <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+        {t.nav.groupCore}
+      </p>
+      {coreNavItems.map(renderLink)}
+      <p className="mt-4 px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+        {t.nav.groupGrowth}
+      </p>
+      {growthNavItems.map(renderLink)}
     </nav>
   );
 
@@ -89,6 +203,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
         </div>
         {navContent}
         <div className="border-t border-border p-3">
+          {tierCard}
           <Button
             variant="ghost"
             onClick={handleLogout}
@@ -121,6 +236,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
             </div>
             {navContent}
             <div className="space-y-3 border-t border-border p-3">
+              {tierCard}
               <LanguageSwitcher className="w-full justify-center" />
               <Button
                 variant="ghost"

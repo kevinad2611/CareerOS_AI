@@ -1,3 +1,4 @@
+import contextlib
 import uuid
 from datetime import UTC, datetime
 
@@ -82,6 +83,14 @@ class AuthService:
             specialization_code=payload.specialization_code,
         )
         await SubscriptionService.initialize_free_subscription(db, user.id)
+        if payload.referral_code and payload.referral_code.strip():
+            from app.modules.referral.service import ReferralService
+
+            with contextlib.suppress(AppException):
+                # Invalid/expired referral code must never block user signup
+                await ReferralService.apply_referral_code(
+                    db, user, payload.referral_code, commit=False
+                )
         await AuditService.log_event(
             db,
             action="auth.register",

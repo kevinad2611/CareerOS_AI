@@ -269,3 +269,40 @@ class ResumeJDMatchResponse(BaseModel):
     language: OutputLanguage
     model_used: str
     latency_ms: int
+
+
+class CoverLetterTone(StrEnum):
+    PROFESSIONAL = "professional"
+    EXECUTIVE = "executive"
+    CONCISE = "concise"
+
+
+class CoverLetterGenerateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    company_name: str = Field(..., min_length=2, max_length=160)
+    job_title: str = Field(..., min_length=2, max_length=160)
+    job_description: str = Field(..., min_length=30, max_length=10000)
+    resume_id: uuid.UUID | None = None
+    tone: CoverLetterTone = CoverLetterTone.PROFESSIONAL
+    language: OutputLanguage = OutputLanguage.VI
+
+
+class CoverLetterLLMOutput(BaseModel):
+    subject_line: str = Field(..., min_length=5, max_length=220)
+    content_markdown: str = Field(..., min_length=120, max_length=6000)
+    key_highlights: list[str] = Field(..., min_length=2, max_length=5)
+
+
+class CoverLetterResponse(BaseModel):
+    cover_letter_id: uuid.UUID
+    resume_id: uuid.UUID | None = None
+    company_name: str
+    job_title: str
+    tone: CoverLetterTone
+    language: OutputLanguage
+    subject_line: str
+    content_markdown: str
+    key_highlights: list[str]
+    model_used: str
+    created_at: datetime

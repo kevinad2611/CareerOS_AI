@@ -18,12 +18,14 @@ class SubscriptionPlan(StrEnum):
 class BillingTier(StrEnum):
     JOB_HUNT_PASS = "job_hunt_pass"
     MONTHLY_PREMIUM = "monthly_premium"
+    PROFESSIONAL = "professional"
 
 
 class SubscriptionTier(StrEnum):
     FREE = "free"
     JOB_HUNT_PASS = "job_hunt_pass"
     MONTHLY_PREMIUM = "monthly_premium"
+    PROFESSIONAL = "professional"
 
 
 class EntitlementsSummary(BaseModel):
@@ -32,6 +34,14 @@ class EntitlementsSummary(BaseModel):
     custom_domain: bool = False
     portfolio_analytics: bool = False
     priority_ai_gateway: bool = False
+    linkedin_import: bool = False
+    learning_recommendations: bool = False
+    salary_intelligence: bool = False
+    career_analytics_full: bool = False
+    leadership_voice_interview: bool = False
+    executive_salary_forecast: bool = False
+    executive_career_report: bool = False
+    executive_intelligence: bool = False
     max_portfolios: int = 1
 
 
@@ -91,6 +101,7 @@ class SubscriptionStatusResponse(BaseModel):
     ai_quota_limit: int | None
     ai_quota_used: int
     ai_quota_remaining: int | None
+    bonus_ai_credits: int = 0
     is_quota_enforced: bool = True
     sandbox_mode: bool = False
     billing_cycle_month: str

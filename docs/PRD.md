@@ -234,6 +234,19 @@ flowchart LR
 - [x] **NFR-I18N-01:** Toàn bộ 15 routes giao diện (Landing, Auth, Dashboard, Profile, Resume, Career, Portfolio, Public `/p/[slug]`, Billing) chuyển đổi tức thì giữa **Tiếng Việt (`vi`)** và **Tiếng Anh (`en`)** qua nút `VI | EN`, đồng bộ SSR/CSR bằng cookie `careeros_locale` + `localStorage` không lỗi hydration.
 - [x] **NFR-I18N-02:** Toàn bộ tính năng AI cốt lõi (**Tạo CV chuẩn ATS PDF/DOCX**, **Phân tích CV**, **Career Roadmap & Skill Gap**, **Portfolio Website + PDF A4 tách biệt VI & EN**) đều hỗ trợ chọn ngôn ngữ đầu ra độc lập (`VI` | `EN`) kèm cơ chế **Zero Mixed-Language** bảo đảm không bao giờ lẫn nửa tiếng Việt nửa tiếng Anh.
 
+### Giai đoạn mở rộng Growth v2.1 đã hoàn thiện (Căn cứ `docs/07`–`docs/13`)
+- [x] **Release 2.0 — AI Interview Coach (`/interview` | FR-101..105):** Phỏng vấn HR / Technical / Leadership / Voice (Web Speech API), chấm điểm Rubric 4 tiêu chí từng câu trả lời và Kế hoạch cải thiện tổng thể.
+- [x] **Release 2.1 — Salary Intelligence (`/salary` | FR-201..204):** Khung lương thị trường `Min/Median/P75/Max` VNĐ, Skill ROI, Promotion Forecast, Compensation Trends và Kịch bản đàm phán.
+- [x] **Release 2.2 — AI Cover Letter (`/resume?tab=cover-letter`):** Sinh thư ứng tuyển Zero Hallucination bám sát Hồ sơ + JD, xuất Markdown.
+- [x] **Release 2.3 — LinkedIn Profile Import (`/profile` | FR-301..303):** Nhập từ LinkedIn PDF Export hoặc văn bản hồ sơ, so sánh Diff và đồng bộ 1-click.
+- [x] **Release 2.4 — Career Analytics (`/analytics` | FR-401..404) & Learning Engine (`/learning`):** Career Health Score (5 trụ cột), Career Success Score (4 trụ cột), North Star Metric (*Monthly Career Growth Sessions*), Career Alerts, Career Goals và Lộ trình học tập từ Microsoft Learn / Coursera / Udemy / AWS Skill Builder / Google Career Certificates.
+- [x] **Release 2.5 — Referral Program (`/referral` & `/register?ref=...`) & Professional Tier (`299.000 VNĐ/30 ngày`):** Thưởng `+7 ngày Premium` & `+5 lượt AI` cho người mời, `+3 lượt AI` cho người mới đăng ký.
+- [x] **Ma trận Phân quyền 4 Gói Dịch vụ Minh bạch (P8.7 — Zero Ambiguity):**
+  - **Gói Miễn phí (`0 VNĐ/tháng`):** 5 lượt AI/tháng (+ Referral), dùng thử toàn bộ luồng lõi (ATS CV, JD Match, Cover Letter, Lộ trình, Phỏng vấn HR/Tech văn bản), 1 Portfolio (VI hoặc EN), xem trước Career Health Score & Referral.
+  - **Gói Săn việc Ngắn hạn (`49.000 VNĐ/14 ngày`):** AI không giới hạn 14 ngày cho luồng Săn việc lõi + 1 Portfolio; khóa các tính năng mở rộng dài hạn (2 Portfolio, Custom Domain, LinkedIn Sync, Learning Engine, Salary Intelligence, Full Career Analytics).
+  - **Gói Premium Tháng (`99.000 VNĐ/30 ngày`):** Toàn bộ Săn việc suốt 30 ngày + 2 bản Portfolio VI & EN + Custom Domain + Pro Analytics + LinkedIn Import/Sync + Learning Engine (7 đối tác) + Salary Intelligence (`Junior → Lead`) + Full Career Analytics (Health, Success, Alerts, Goals).
+  - **Gói Professional (`299.000 VNĐ/30 ngày` · Executive):** Toàn bộ Premium Tháng + Phỏng vấn Leadership & Voice + cấp bậc `Manager / Director` + Khung lương `Manager / Director` + Promotion Forecast + Negotiation Playbook + Xuất Báo cáo Executive Career Analytics (`.md`).
+
 ---
 
 ## 6. Ngoài phạm vi MVP 1.0 (Out of Scope — Cấm triển khai)

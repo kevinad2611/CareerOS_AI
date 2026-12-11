@@ -4,6 +4,7 @@ import {
   Activity,
   CheckCircle2,
   CreditCard,
+  Crown,
   Gauge,
   Info,
   Loader2,
@@ -22,6 +23,7 @@ import { getBillingDict, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useCheckoutMutation, useSubscriptionStatusQuery } from "../hooks/use-subscription";
 import type { BillingTier, PaymentGateway, SubscriptionTier } from "../schemas";
+import { TierComparisonMatrix } from "./TierComparisonMatrix";
 
 export function BillingWorkspace() {
   const { locale, isVi } = useI18n();
@@ -31,8 +33,13 @@ export function BillingWorkspace() {
   const searchParams = useSearchParams();
   const initialGateway: PaymentGateway =
     searchParams.get("gateway") === "momo" ? "momo" : "vnpay";
+  const rawTierParam = searchParams.get("tier");
   const initialTier: BillingTier =
-    searchParams.get("tier") === "job_hunt_pass" ? "job_hunt_pass" : "monthly_premium";
+    rawTierParam === "job_hunt_pass"
+      ? "job_hunt_pass"
+      : rawTierParam === "professional"
+        ? "professional"
+        : "monthly_premium";
 
   const statusQuery = useSubscriptionStatusQuery();
   const checkoutMutation = useCheckoutMutation();
@@ -45,6 +52,8 @@ export function BillingWorkspace() {
   useEffect(() => {
     if (activeTier === "job_hunt_pass") {
       setSelectedTier("monthly_premium");
+    } else if (activeTier === "monthly_premium") {
+      setSelectedTier("professional");
     }
   }, [activeTier]);
 
@@ -75,23 +84,34 @@ export function BillingWorkspace() {
   }
 
   const isPaid = activeTier !== "free";
+  const isProfessional = activeTier === "professional";
   const isMonthlyPremium = activeTier === "monthly_premium";
   const isJobHunt = activeTier === "job_hunt_pass";
   const isUnlimited = isPaid || (sub != null && sub.ai_quota_limit === null);
   const isDevBypass = !isPaid && isUnlimited;
   const used = sub?.ai_quota_used ?? 0;
   const limit = sub?.ai_quota_limit ?? 5;
+  const bonusCredits = sub?.bonus_ai_credits ?? 0;
   const quotaPct = isUnlimited ? 100 : Math.min(100, Math.round((used / limit) * 100));
   const selectedPriceLabel =
     selectedTier === "job_hunt_pass"
       ? isVi
         ? "49.000 VNĐ"
         : "49,000 VND"
-      : isVi
-        ? "99.000 VNĐ"
-        : "99,000 VND";
-  const checkoutBlocked =
-    isMonthlyPremium || (isJobHunt && selectedTier === "job_hunt_pass");
+      : selectedTier === "professional"
+        ? isVi
+          ? "299.000 VNĐ"
+          : "299,000 VND"
+        : isVi
+          ? "99.000 VNĐ"
+          : "99,000 VND";
+  const tierRank: Record<SubscriptionTier, number> = {
+    free: 0,
+    job_hunt_pass: 1,
+    monthly_premium: 2,
+    professional: 3,
+  };
+  const checkoutBlocked = isProfessional || tierRank[selectedTier] <= tierRank[activeTier];
   const usageHistory = sub?.recent_ai_usage ?? [];
 
   function handleCheckout() {
@@ -111,7 +131,11 @@ export function BillingWorkspace() {
               </h2>
               <Badge
                 variant={
-                  isMonthlyPremium ? "ai" : isJobHunt ? "warning" : "default"
+                  isProfessional || isMonthlyPremium
+                    ? "ai"
+                    : isJobHunt
+                      ? "warning"
+                      : "default"
                 }
               >
                 {t.tierShortBadges[activeTier]}
@@ -125,6 +149,11 @@ export function BillingWorkspace() {
                 <ShieldCheck className="h-3 w-3" />
                 {isDevBypass ? t.quotaPolicy.devBypassBadge : t.quotaPolicy.enforcedBadge}
               </Badge>
+              {bonusCredits > 0 ? (
+                <Badge variant="ai" className="font-mono">
+                  +{bonusCredits} {isVi ? "lượt Referral" : "Referral credits"}
+                </Badge>
+              ) : null}
             </div>
             <p className="text-sm text-text-secondary">
               {isPaid && sub?.expires_at
@@ -218,7 +247,7 @@ export function BillingWorkspace() {
         </CardContent>
       </Card>
 
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <Card className={cn(activeTier === "free" && "border-primary/40")}>
           <CardHeader className="space-y-1">
             <div className="flex items-center justify-between gap-2">
@@ -242,14 +271,16 @@ export function BillingWorkspace() {
 
         <Card
           onClick={() => {
-            if (!isMonthlyPremium) setSelectedTier("job_hunt_pass");
+            if (tierRank.job_hunt_pass > tierRank[activeTier]) {
+              setSelectedTier("job_hunt_pass");
+            }
           }}
           className={cn(
             "transition-all",
-            !isMonthlyPremium && "cursor-pointer",
+            tierRank.job_hunt_pass > tierRank[activeTier] && "cursor-pointer",
             isJobHunt
               ? "border-warning ring-2 ring-warning/30"
-              : selectedTier === "job_hunt_pass" && !isMonthlyPremium
+              : selectedTier === "job_hunt_pass" && tierRank.job_hunt_pass > tierRank[activeTier]
                 ? "border-primary ring-2 ring-primary/25"
                 : "hover:border-primary/40",
           )}
@@ -293,12 +324,18 @@ export function BillingWorkspace() {
         </Card>
 
         <Card
-          onClick={() => setSelectedTier("monthly_premium")}
+          onClick={() => {
+            if (tierRank.monthly_premium > tierRank[activeTier]) {
+              setSelectedTier("monthly_premium");
+            }
+          }}
           className={cn(
-            "cursor-pointer transition-all",
+            "transition-all",
+            tierRank.monthly_premium > tierRank[activeTier] && "cursor-pointer",
             isMonthlyPremium
               ? "border-ai-accent ring-2 ring-ai-accent/30"
-              : selectedTier === "monthly_premium"
+              : selectedTier === "monthly_premium" &&
+                  tierRank.monthly_premium > tierRank[activeTier]
                 ? "border-primary ring-2 ring-primary/25"
                 : "hover:border-primary/40",
           )}
@@ -330,15 +367,60 @@ export function BillingWorkspace() {
             ))}
           </CardContent>
         </Card>
+
+        <Card
+          onClick={() => {
+            if (!isProfessional) setSelectedTier("professional");
+          }}
+          className={cn(
+            "transition-all",
+            !isProfessional && "cursor-pointer",
+            isProfessional
+              ? "border-ai-accent ring-2 ring-ai-accent/30"
+              : selectedTier === "professional"
+                ? "border-primary ring-2 ring-primary/25"
+                : "hover:border-primary/40",
+          )}
+        >
+          <CardHeader className="space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <CardTitle className="flex items-center gap-1.5 text-base">
+                <Crown className="h-4 w-4 text-ai-accent" />
+                {t.proPlanTitle}
+              </CardTitle>
+              <Badge variant={isProfessional ? "success" : "ai"}>
+                {isProfessional
+                  ? t.activeBadge
+                  : selectedTier === "professional"
+                    ? t.selectedBadge
+                    : "Executive"}
+              </Badge>
+            </div>
+            <p className="text-xs text-text-secondary">{t.proSubtitle}</p>
+            <p className="pt-2 font-mono text-2xl font-bold text-ai-accent">
+              {isVi ? "299.000" : "299,000"}{" "}
+              <span className="text-xs font-normal text-text-secondary">{t.perMonth}</span>
+            </p>
+          </CardHeader>
+          <CardContent className="space-y-2 text-xs text-foreground">
+            {t.proPerks.map((perk) => (
+              <p key={perk} className="flex items-start gap-2">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />
+                <span>{perk}</span>
+              </p>
+            ))}
+          </CardContent>
+        </Card>
       </div>
+
+      <TierComparisonMatrix activeTier={activeTier} />
 
       <Card className="border-primary/30">
         <CardHeader className="pb-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle className="text-base">{t.checkoutSectionTitle}</CardTitle>
             <Badge variant="ai" className="font-mono">
-              {selectedTier === "job_hunt_pass" ? t.jobHuntTitle : t.premiumPlanTitle} ·{" "}
-              {selectedPriceLabel}
+              {t.tierNames[selectedTier]} · {selectedPriceLabel}
             </Badge>
           </div>
           {isJobHunt ? (
@@ -389,10 +471,10 @@ export function BillingWorkspace() {
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 {t.toasts.redirecting}
               </>
-            ) : isMonthlyPremium ? (
-              t.alreadyPremium
+            ) : isProfessional ? (
+              isVi ? "Tài khoản đang ở gói Professional (cao nhất)" : "You are on Professional (highest tier)"
             ) : checkoutBlocked ? (
-              t.alreadyJobHuntSelectPremium
+              isVi ? "Vui lòng chọn gói cao hơn để nâng cấp" : "Please select a higher tier to upgrade"
             ) : gateway === "vnpay" ? (
               t.payVnpay(selectedPriceLabel)
             ) : (
@@ -428,7 +510,9 @@ export function BillingWorkspace() {
                       <Badge variant="outline" className="text-[11px]">
                         {payment.billing_tier === "job_hunt_pass"
                           ? t.tierShortBadges.job_hunt_pass
-                          : t.tierShortBadges.monthly_premium}
+                          : payment.billing_tier === "professional"
+                            ? t.tierShortBadges.professional
+                            : t.tierShortBadges.monthly_premium}
                       </Badge>
                     </div>
                     <p className="font-mono text-xs text-text-secondary">

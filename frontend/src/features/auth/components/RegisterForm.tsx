@@ -3,7 +3,7 @@
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,8 +28,17 @@ export function RegisterForm() {
   const [sectorCode, setSectorCode] = useState<string | null>(null);
   const [specCode, setSpecCode] = useState<string | null>(null);
   const [password, setPassword] = useState("");
+  const [referralCode, setReferralCode] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const ref = new URLSearchParams(window.location.search).get("ref");
+    if (ref && ref.trim()) {
+      setReferralCode(ref.trim().toUpperCase());
+    }
+  }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -47,6 +56,7 @@ export function RegisterForm() {
       industry_group_code: groupCode,
       industry_sector_code: sectorCode,
       specialization_code: specCode,
+      referral_code: referralCode.trim() || undefined,
       password,
     });
     if (!parsed.success) {
@@ -108,6 +118,19 @@ export function RegisterForm() {
           setSpecCode(patch.specialization_code);
         }}
       />
+
+      <div className="space-y-1.5">
+        <Label htmlFor="reg-referral">
+          {locale === "vi" ? "Mã giới thiệu (tùy chọn · +3 lượt AI)" : "Referral Code (Optional · +3 AI credits)"}
+        </Label>
+        <Input
+          id="reg-referral"
+          placeholder="CAREER-XXXXXX"
+          value={referralCode}
+          onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+          className="font-mono uppercase"
+        />
+      </div>
 
       <div className="space-y-1.5">
         <Label htmlFor="reg-password">{t.passwordLabel}</Label>

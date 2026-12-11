@@ -10,11 +10,17 @@ from prometheus_fastapi_instrumentator import Instrumentator
 from app.core.config import get_settings
 from app.core.exceptions import build_success_envelope, register_exception_handlers
 from app.core.storage import LOCAL_STORAGE_DIR
+from app.modules.analytics.router import router as analytics_router
 from app.modules.auth.router import router as auth_router
 from app.modules.career.router import router as career_router
+from app.modules.interview.router import router as interview_router
+from app.modules.learning.router import router as learning_router
+from app.modules.linkedin.router import router as linkedin_router
 from app.modules.portfolio.router import router as portfolio_router
 from app.modules.profile.router import router as profile_router
+from app.modules.referral.router import router as referral_router
 from app.modules.resume.router import router as resume_router
+from app.modules.salary.router import router as salary_router
 from app.modules.subscription.router import router as subscription_router
 
 
@@ -69,6 +75,12 @@ def create_app() -> FastAPI:
     app.include_router(career_router, prefix=settings.api_v1_prefix)
     app.include_router(portfolio_router, prefix=settings.api_v1_prefix)
     app.include_router(subscription_router, prefix=settings.api_v1_prefix)
+    app.include_router(interview_router, prefix=settings.api_v1_prefix)
+    app.include_router(salary_router, prefix=settings.api_v1_prefix)
+    app.include_router(linkedin_router, prefix=settings.api_v1_prefix)
+    app.include_router(analytics_router, prefix=settings.api_v1_prefix)
+    app.include_router(learning_router, prefix=settings.api_v1_prefix)
+    app.include_router(referral_router, prefix=settings.api_v1_prefix)
 
     if settings.app_env == "development":
         LOCAL_STORAGE_DIR.mkdir(parents=True, exist_ok=True)
