@@ -22,6 +22,15 @@ from app.core.database import Base, CreatedAtMixin, TimestampMixin, UUIDPrimaryK
 
 class UserProfile(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __tablename__ = "user_profiles"
+    __table_args__ = (
+        Index(
+            "idx_user_profiles_taxonomy",
+            "industry_group_code",
+            "industry_sector_code",
+            "specialization_code",
+            postgresql_where=text("specialization_code IS NOT NULL"),
+        ),
+    )
 
     user_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
@@ -36,6 +45,11 @@ class UserProfile(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     bio: Mapped[str | None] = mapped_column(Text, nullable=True)
     linkedin_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     github_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    avatar_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    avatar_object_key: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    industry_group_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    industry_sector_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    specialization_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
     completeness_score: Mapped[int] = mapped_column(
         SmallInteger,
         nullable=False,

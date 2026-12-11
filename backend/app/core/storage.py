@@ -86,6 +86,22 @@ class R2StorageClient:
         )
         return url
 
+    def download_bytes(self, object_key: str) -> bytes | None:
+        clean_key = object_key.lstrip("/")
+        if not self.is_r2_configured and self._settings.app_env == "development":
+            dest = (LOCAL_STORAGE_DIR / clean_key).resolve()
+            if dest.exists() and dest.is_relative_to(LOCAL_STORAGE_DIR.resolve()):
+                return dest.read_bytes()
+            return None
+        try:
+            client = self._get_client()
+            resp = client.get_object(Bucket=self._settings.r2_bucket_name, Key=clean_key)
+            body = resp.get("Body")
+            return bytes(body.read()) if body is not None else None
+        except Exception:
+            logger.warning("Failed to download storage object: %s", clean_key)
+            return None
+
     def delete_object(self, object_key: str) -> None:
         clean_key = object_key.lstrip("/")
         if not self.is_r2_configured and self._settings.app_env == "development":

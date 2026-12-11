@@ -6,6 +6,7 @@ from enum import StrEnum
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.modules.auth.schemas import UserClass
+from app.modules.profile.taxonomy import derive_legacy_user_class, validate_taxonomy_codes
 
 
 class SkillProficiency(StrEnum):
@@ -119,13 +120,16 @@ class ProfileUpdateRequest(BaseModel):
 
     full_name: str = Field(..., min_length=2, max_length=150)
     title: str | None = Field(default=None, max_length=200)
-    user_class: UserClass
+    user_class: UserClass | None = None
     current_role: str | None = Field(default=None, max_length=120)
     target_role: str | None = Field(default=None, max_length=120)
     location: str | None = Field(default=None, max_length=120)
     bio: str | None = Field(default=None, max_length=3000)
     linkedin_url: str | None = Field(default=None, max_length=500)
     github_url: str | None = Field(default=None, max_length=500)
+    industry_group_code: str | None = Field(default=None, max_length=64)
+    industry_sector_code: str | None = Field(default=None, max_length=64)
+    specialization_code: str | None = Field(default=None, max_length=64)
     experiences: list[ExperienceItem] = Field(default_factory=list, max_length=30)
     educations: list[EducationItem] = Field(default_factory=list, max_length=15)
     skills: list[SkillItem] = Field(default_factory=list, max_length=80)
@@ -144,6 +148,22 @@ class ProfileUpdateRequest(BaseModel):
             raise ValueError("full_name must be at least 2 characters.")
         return cleaned
 
+    @model_validator(mode="after")
+    def check_taxonomy_hierarchy(self) -> "ProfileUpdateRequest":
+        group_code, sector_code, spec_code = validate_taxonomy_codes(
+            self.industry_group_code,
+            self.industry_sector_code,
+            self.specialization_code,
+        )
+        self.industry_group_code = group_code
+        self.industry_sector_code = sector_code
+        self.specialization_code = spec_code
+        if self.user_class is None:
+            self.user_class = UserClass(
+                derive_legacy_user_class(group_code, sector_code, spec_code)
+            )
+        return self
+
 
 class ProfileResponse(BaseModel):
     full_name: str
@@ -155,6 +175,10 @@ class ProfileResponse(BaseModel):
     bio: str | None = None
     linkedin_url: str | None = None
     github_url: str | None = None
+    avatar_url: str | None = None
+    industry_group_code: str | None = None
+    industry_sector_code: str | None = None
+    specialization_code: str | None = None
     experiences: list[ExperienceItem] = Field(default_factory=list)
     educations: list[EducationItem] = Field(default_factory=list)
     skills: list[SkillItem] = Field(default_factory=list)

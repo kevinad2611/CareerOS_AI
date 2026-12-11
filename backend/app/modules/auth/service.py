@@ -52,11 +52,15 @@ class AuthService:
                 status_code=status.HTTP_409_CONFLICT,
             )
 
+        resolved_user_class = payload.user_class or UserClass.ENGINEER
         signup_res = await self._supabase.signup(
             email=payload.email,
             password=payload.password,
             full_name=payload.full_name,
-            user_class=payload.user_class.value,
+            user_class=resolved_user_class.value,
+            industry_group_code=payload.industry_group_code,
+            industry_sector_code=payload.industry_sector_code,
+            specialization_code=payload.specialization_code,
         )
 
         user = User(
@@ -64,13 +68,19 @@ class AuthService:
             supabase_uid=uuid.UUID(signup_res.supabase_uid),
             email=payload.email,
             full_name=payload.full_name,
-            user_class=payload.user_class.value,
+            user_class=resolved_user_class.value,
             email_verified=signup_res.email_verified,
         )
         db.add(user)
         await db.flush()
 
-        await ProfileService.initialize_empty_profile(db, user.id)
+        await ProfileService.initialize_empty_profile(
+            db,
+            user.id,
+            industry_group_code=payload.industry_group_code,
+            industry_sector_code=payload.industry_sector_code,
+            specialization_code=payload.specialization_code,
+        )
         await SubscriptionService.initialize_free_subscription(db, user.id)
         await AuditService.log_event(
             db,
@@ -80,7 +90,12 @@ class AuthService:
             resource_id=user.id,
             ip_address=ip_address,
             user_agent=user_agent,
-            metadata={"user_class": payload.user_class.value},
+            metadata={
+                "user_class": resolved_user_class.value,
+                "industry_group_code": payload.industry_group_code,
+                "industry_sector_code": payload.industry_sector_code,
+                "specialization_code": payload.specialization_code,
+            },
         )
         await db.commit()
 
@@ -89,6 +104,9 @@ class AuthService:
             email=user.email,
             email_verified=user.email_verified,
             message="Verification email sent. Please check your inbox to activate your account.",
+            industry_group_code=payload.industry_group_code,
+            industry_sector_code=payload.industry_sector_code,
+            specialization_code=payload.specialization_code,
         )
 
     async def login(
@@ -120,6 +138,7 @@ class AuthService:
             user.email_verified = True
 
         plan = await SubscriptionService.get_user_plan(db, user.id)
+        group_code, sector_code, spec_code = await ProfileService.get_user_taxonomy(db, user.id)
         await AuditService.log_event(
             db,
             action="auth.login",
@@ -142,6 +161,9 @@ class AuthService:
                 full_name=user.full_name,
                 user_class=UserClass(user.user_class),
                 plan=plan,
+                industry_group_code=group_code,
+                industry_sector_code=sector_code,
+                specialization_code=spec_code,
             ),
         )
 

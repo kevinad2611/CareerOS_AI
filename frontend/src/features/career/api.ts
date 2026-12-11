@@ -21,6 +21,9 @@ export async function generateCareerRoadmap(input: {
   current_role: string;
   target_role: string;
   language?: Locale;
+  industry_group_code?: string | null;
+  industry_sector_code?: string | null;
+  specialization_code?: string | null;
 }): Promise<CareerRoadmap> {
   const res = await apiRequest("/career/roadmap", {
     method: "POST",
@@ -36,6 +39,9 @@ export async function analyzeSkillGapRequest(input: {
   current_skills?: string[];
   roadmap_id?: string;
   language?: Locale;
+  industry_group_code?: string | null;
+  industry_sector_code?: string | null;
+  specialization_code?: string | null;
 }): Promise<SkillGapAnalysis> {
   const res = await apiRequest("/career/skill-gap", {
     method: "POST",

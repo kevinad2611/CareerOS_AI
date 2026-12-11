@@ -54,9 +54,10 @@ export function BillingWorkspace() {
 
   const sub = statusQuery.data;
   const isPremium = sub?.plan === "premium";
+  const isUnlimited = isPremium || (sub != null && sub.ai_quota_limit === null);
   const used = sub?.ai_quota_used ?? 0;
   const limit = sub?.ai_quota_limit ?? 5;
-  const quotaPct = isPremium ? 100 : Math.min(100, Math.round((used / limit) * 100));
+  const quotaPct = isUnlimited ? 100 : Math.min(100, Math.round((used / limit) * 100));
 
   function handleCheckout() {
     const returnUrl =
@@ -80,14 +81,16 @@ export function BillingWorkspace() {
             <p className="text-sm text-text-secondary">
               {isPremium && sub?.expires_at
                 ? `${t.expiresAt}: ${new Date(sub.expires_at).toLocaleDateString(dateLocale)} · ${t.unlimited}`
-                : `${t.quotaUsedLabel(used, limit)} (${sub?.billing_cycle_month ?? ""})`}
+                : isUnlimited
+                  ? `${t.unlimited} (Dev Mode · ${used})`
+                  : `${t.quotaUsedLabel(used, limit)} (${sub?.billing_cycle_month ?? ""})`}
             </p>
           </div>
           <div className="w-full max-w-xs space-y-1.5">
             <div className="flex justify-between font-mono text-xs">
               <span>AI Quota</span>
               <span>
-                {isPremium
+                {isUnlimited
                   ? t.unlimited
                   : `${sub?.ai_quota_remaining ?? 0}/${limit} ${isVi ? "còn lại" : "left"}`}
               </span>
@@ -96,7 +99,7 @@ export function BillingWorkspace() {
               <div
                 className={cn(
                   "h-full rounded-full transition-all",
-                  isPremium ? "bg-ai-accent" : quotaPct >= 100 ? "bg-error" : "bg-primary",
+                  isUnlimited ? "bg-ai-accent" : quotaPct >= 100 ? "bg-error" : "bg-primary",
                 )}
                 style={{ width: `${quotaPct}%` }}
               />

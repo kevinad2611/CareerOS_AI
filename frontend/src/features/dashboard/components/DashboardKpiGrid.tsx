@@ -42,11 +42,12 @@ export function DashboardKpiGrid({
   const latestResume = resumes?.[0];
 
   const isPremium = sub?.plan === "premium";
+  const isUnlimited = isPremium || (sub != null && sub.ai_quota_limit === null);
   const quotaLimit = sub?.ai_quota_limit ?? 5;
   const quotaUsed = sub?.ai_quota_used ?? 0;
   const quotaRemaining = sub?.ai_quota_remaining ?? Math.max(0, quotaLimit - quotaUsed);
-  const quotaUsedPct = isPremium ? 100 : quotaLimit > 0 ? Math.min(100, Math.round((quotaUsed / quotaLimit) * 100)) : 0;
-  const quotaBarClass = getQuotaBarClass(isPremium, quotaRemaining);
+  const quotaUsedPct = isUnlimited ? 100 : quotaLimit > 0 ? Math.min(100, Math.round((quotaUsed / quotaLimit) * 100)) : 0;
+  const quotaBarClass = getQuotaBarClass(isUnlimited, quotaRemaining);
 
   const scoreTone =
     analyzedResume && typeof analyzedResume.latest_ats_score === "number"
@@ -66,7 +67,15 @@ export function DashboardKpiGrid({
       ? `${profile.current_role} → ${profile.target_role}`
       : kpi.noRoadmap;
 
-  const publishedPortfolio = portfolios?.find((p) => p.is_published) ?? portfolios?.[0] ?? null;
+  const publishedPortfolios = (portfolios ?? []).filter((p) => p.is_published);
+  const publishedPortfolio =
+    publishedPortfolios.find((p) => (p.language ?? p.content.language) === locale) ??
+    publishedPortfolios[0] ??
+    portfolios?.[0] ??
+    null;
+  const publishedLangs = Array.from(
+    new Set(publishedPortfolios.map((p) => (p.language ?? p.content.language ?? "vi").toUpperCase())),
+  );
 
   return (
     <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -112,18 +121,18 @@ export function DashboardKpiGrid({
             <>
               <div className="flex items-center justify-between gap-2">
                 <p className="font-mono text-3xl font-bold text-foreground">
-                  {isPremium ? "∞" : `${quotaUsed}/${quotaLimit}`}
+                  {isUnlimited ? "∞" : `${quotaUsed}/${quotaLimit}`}
                 </p>
-                <Badge variant={isPremium ? "ai" : quotaRemaining <= 0 ? "error" : "default"}>
-                  {isPremium ? kpi.premiumPlan : kpi.freePlan}
+                <Badge variant={isPremium ? "ai" : isUnlimited ? "success" : quotaRemaining <= 0 ? "error" : "default"}>
+                  {isPremium ? kpi.premiumPlan : isUnlimited ? "Dev Unlimited" : kpi.freePlan}
                 </Badge>
               </div>
               <div className="h-1.5 w-full rounded-full bg-surface-muted">
                 <div className={`h-full rounded-full transition-all ${quotaBarClass}`} style={{ width: `${quotaUsedPct}%` }} />
               </div>
               <p className="text-xs text-text-secondary">
-                {isPremium
-                  ? kpi.unlimitedQuota
+                {isUnlimited
+                  ? `${kpi.unlimitedQuota} (${quotaUsed})`
                   : quotaRemaining <= 0
                     ? kpi.exhaustedQuota
                     : kpi.quotaSummary(quotaUsed, quotaRemaining)}
@@ -172,9 +181,16 @@ export function DashboardKpiGrid({
             <Skeleton className="h-9 w-28" />
           ) : publishedPortfolio ? (
             <>
-              <Badge variant={publishedPortfolio.is_published ? "success" : "warning"}>
-                {publishedPortfolio.is_published ? kpi.published : kpi.draft}
-              </Badge>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge variant={publishedPortfolio.is_published ? "success" : "warning"}>
+                  {publishedPortfolio.is_published ? kpi.published : kpi.draft}
+                </Badge>
+                {publishedLangs.map((code) => (
+                  <Badge key={code} variant="outline" className="font-mono text-[10px]">
+                    {code}
+                  </Badge>
+                ))}
+              </div>
               <div className="flex flex-col gap-1">
                 <Link
                   href={`/p/${publishedPortfolio.slug}`}

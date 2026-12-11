@@ -15,7 +15,6 @@ import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { AiProgressStepper } from "@/components/shared/AiProgressStepper";
 import { EmptyState } from "@/components/shared/EmptyState";
-import { OutputLanguageSelector } from "@/components/shared/OutputLanguageSelector";
 import { QuotaBanner } from "@/components/shared/QuotaBanner";
 import { UpgradePaywallModal } from "@/components/shared/UpgradePaywallModal";
 import { Alert } from "@/components/ui/alert";
@@ -28,41 +27,70 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useUserProfileQuery } from "@/features/profile/hooks/use-profile";
 import { useSubscriptionStatusQuery } from "@/features/subscription/hooks/use-subscription";
 import { ApiClientError } from "@/lib/api-client";
-import { getCommonDict, getPortfolioDict, useI18n, type Locale } from "@/lib/i18n";
+import { getPortfolioDict, useI18n, type Locale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useGeneratePortfolioMutation, usePortfoliosQuery } from "../hooks/use-portfolio";
 import {
   generatePortfolioInputSchema,
   PORTFOLIO_TEMPLATES,
+  type PortfolioItem,
   type PortfolioTemplate,
 } from "../schemas";
 import { PortfolioRenderer } from "./PortfolioRenderer";
+import { PortfolioVersionTabs } from "./PortfolioVersionTabs";
 import { QrCodeDialog } from "./QrCodeDialog";
+
+function resolvePortfolioLang(item: PortfolioItem): Locale {
+  return item.language ?? item.content.language ?? "vi";
+}
 
 export function PortfolioBuilderWorkspace() {
   const { locale } = useI18n();
   const t = getPortfolioDict(locale);
-  const outLang = getCommonDict(locale).outputLanguage;
 
   const profileQuery = useUserProfileQuery();
   const subQuery = useSubscriptionStatusQuery();
   const portfoliosQuery = usePortfoliosQuery();
   const generateMutation = useGeneratePortfolioMutation();
 
+  const [selectedLang, setSelectedLang] = useState<Locale>(locale);
   const [template, setTemplate] = useState<PortfolioTemplate>("engineer");
   const [slug, setSlug] = useState("");
-  const [outputLanguage, setOutputLanguage] = useState<Locale>(locale);
   const [previewMode, setPreviewMode] = useState<"desktop" | "mobile">("desktop");
   const [copied, setCopied] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
   const [paywallOpen, setPaywallOpen] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  useEffect(() => {
-    setOutputLanguage(locale);
-  }, [locale]);
+  const allPortfolios = portfoliosQuery.data ?? [];
+  const mutatedItem = generateMutation.data ?? null;
 
-  const activePortfolio = generateMutation.data ?? portfoliosQuery.data?.[0] ?? null;
+  const viPortfolio =
+    (mutatedItem && resolvePortfolioLang(mutatedItem) === "vi" ? mutatedItem : null) ??
+    allPortfolios.find((item) => resolvePortfolioLang(item) === "vi") ??
+    null;
+  const enPortfolio =
+    (mutatedItem && resolvePortfolioLang(mutatedItem) === "en" ? mutatedItem : null) ??
+    allPortfolios.find((item) => resolvePortfolioLang(item) === "en") ??
+    null;
+
+  const activePortfolio = selectedLang === "vi" ? viPortfolio : enPortfolio;
+
+  useEffect(() => {
+    setFormError(null);
+    if (activePortfolio) {
+      setTemplate(activePortfolio.template);
+      setSlug(activePortfolio.slug);
+    } else {
+      setSlug("");
+    }
+  }, [selectedLang, activePortfolio]);
+
+  const needsLegacySync = Boolean(
+    activePortfolio &&
+      activePortfolio.content.experiences.length === 0 &&
+      (profileQuery.data?.experiences.length ?? 0) > 0,
+  );
 
   async function handleGenerate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -78,12 +106,14 @@ export function PortfolioBuilderWorkspace() {
       const created = await generateMutation.mutateAsync({
         template: parsed.data.template,
         slug: parsed.data.slug,
-        language: outputLanguage,
+        language: selectedLang,
       });
       setSlug(created.slug);
     } catch (error) {
       if (error instanceof ApiClientError && error.status === 402) {
         setPaywallOpen(true);
+      } else if (error instanceof ApiClientError) {
+        setFormError(error.message);
       }
     }
   }
@@ -96,6 +126,15 @@ export function PortfolioBuilderWorkspace() {
     window.setTimeout(() => setCopied(false), 2000);
   }
 
+  const submitLabel =
+    selectedLang === "vi"
+      ? activePortfolio
+        ? t.submitUpdateVi
+        : t.submitCreateVi
+      : activePortfolio
+        ? t.submitUpdateEn
+        : t.submitCreateEn;
+
   return (
     <div className="space-y-6">
       {subQuery.data ? (
@@ -106,11 +145,24 @@ export function PortfolioBuilderWorkspace() {
         />
       ) : null}
 
+      <PortfolioVersionTabs
+        selectedLang={selectedLang}
+        onSelectLang={setSelectedLang}
+        viPortfolio={viPortfolio}
+        enPortfolio={enPortfolio}
+        disabled={generateMutation.isPending}
+      />
+
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="space-y-5 lg:col-span-5">
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t.configCardTitle}</CardTitle>
+              <p className="text-xs text-text-secondary">
+                {selectedLang === "vi"
+                  ? t.versionTabs.activeNoticeVi
+                  : t.versionTabs.activeNoticeEn}
+              </p>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleGenerate} className="space-y-5">
@@ -140,15 +192,6 @@ export function PortfolioBuilderWorkspace() {
                   })}
                 </div>
 
-                <OutputLanguageSelector
-                  id="portfolio-output-language"
-                  label={outLang.portfolioLabel}
-                  helperText={outLang.portfolioHelper}
-                  value={outputLanguage}
-                  onChange={setOutputLanguage}
-                  disabled={generateMutation.isPending}
-                />
-
                 <div className="space-y-1.5">
                   <Label htmlFor="portfolio-slug">{t.slugLabel}</Label>
                   <div className="flex items-center">
@@ -159,7 +202,7 @@ export function PortfolioBuilderWorkspace() {
                       id="portfolio-slug"
                       value={slug}
                       onChange={(e) => setSlug(e.target.value)}
-                      placeholder={t.slugPlaceholder}
+                      placeholder={selectedLang === "vi" ? t.slugPlaceholderVi : t.slugPlaceholderEn}
                       className="rounded-l-none font-mono"
                     />
                   </div>
@@ -168,7 +211,7 @@ export function PortfolioBuilderWorkspace() {
 
                 <Button type="submit" className="w-full" size="lg" disabled={generateMutation.isPending}>
                   <Sparkles className="mr-2 h-4 w-4" />
-                  {activePortfolio ? t.submitUpdate : t.submitCreate}
+                  {submitLabel}
                 </Button>
               </form>
             </CardContent>
@@ -183,21 +226,27 @@ export function PortfolioBuilderWorkspace() {
           ) : !activePortfolio ? (
             <EmptyState
               icon={Globe}
-              title={t.emptyTitle}
-              description={t.emptyDesc}
+              title={selectedLang === "vi" ? t.emptyTitleVi : t.emptyTitleEn}
+              description={selectedLang === "vi" ? t.emptyDescVi : t.emptyDescEn}
               ctaLabel={t.emptyCta}
               ctaHref="/profile"
             />
           ) : (
             <>
+              {needsLegacySync ? <Alert variant="warning">{t.legacySyncNotice}</Alert> : null}
+
               <Card>
                 <CardContent className="flex flex-wrap items-center justify-between gap-2 p-4">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="ai" className="font-mono uppercase">
-                      {activePortfolio.content.language ?? "vi"}
+                      {selectedLang === "vi" ? "🇻🇳 VI" : "🇬🇧 EN"}
                     </Badge>
                     <Button size="sm" variant="outline" onClick={handleCopyUrl}>
-                      {copied ? <Check className="mr-1.5 h-4 w-4 text-success" /> : <Copy className="mr-1.5 h-4 w-4" />}
+                      {copied ? (
+                        <Check className="mr-1.5 h-4 w-4 text-success" />
+                      ) : (
+                        <Copy className="mr-1.5 h-4 w-4" />
+                      )}
                       {t.copyUrl}
                     </Button>
                     <Button size="sm" variant="outline" asChild>
@@ -255,11 +304,16 @@ export function PortfolioBuilderWorkspace() {
                   location={profileQuery.data?.location}
                   linkedinUrl={profileQuery.data?.linkedin_url}
                   githubUrl={profileQuery.data?.github_url}
+                  avatarUrl={profileQuery.data?.avatar_url}
+                  industryGroupCode={profileQuery.data?.industry_group_code}
+                  industrySectorCode={profileQuery.data?.industry_sector_code}
+                  specializationCode={profileQuery.data?.specialization_code}
                   template={activePortfolio.template}
                   content={activePortfolio.content}
-                  language={activePortfolio.content.language ?? "vi"}
+                  language={selectedLang}
                   pdfUrl={activePortfolio.pdf_url}
                   experiences={profileQuery.data?.experiences ?? []}
+                  educations={profileQuery.data?.educations ?? []}
                   certifications={profileQuery.data?.certifications ?? []}
                 />
               </div>

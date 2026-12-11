@@ -55,8 +55,9 @@ export function AnalysisResultsGrid({ analysis }: AnalysisResultsGridProps) {
       return;
     }
 
-    const { completeness_score: _score, ...rest } = profile;
+    const { completeness_score: _score, avatar_url: _avatar, ...rest } = profile;
     void _score;
+    void _avatar;
     await updateProfile.mutateAsync({
       ...rest,
       skills: [...rest.skills, ...additions],
@@ -65,7 +66,12 @@ export function AnalysisResultsGrid({ analysis }: AnalysisResultsGridProps) {
 
   return (
     <div className="space-y-6">
-      <AtsScoreCard analysis={analysis} />
+      <AtsScoreCard
+        analysis={analysis}
+        candidateName={profileQuery.data?.full_name}
+        candidateTitle={profileQuery.data?.title ?? profileQuery.data?.current_role}
+        avatarUrl={profileQuery.data?.avatar_url}
+      />
 
       <Card>
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

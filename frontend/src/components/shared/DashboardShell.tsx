@@ -16,8 +16,10 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { LanguageSwitcher } from "@/components/shared/LanguageSwitcher";
+import { UserAvatar } from "@/components/shared/UserAvatar";
 import { Button } from "@/components/ui/button";
 import { useLogoutMutation } from "@/features/auth/hooks/use-auth";
+import { useUserProfileQuery } from "@/features/profile/hooks/use-profile";
 import { getCommonDict, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -29,6 +31,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const logoutMutation = useLogoutMutation();
+  const profileQuery = useUserProfileQuery();
   const { locale } = useI18n();
   const t = getCommonDict(locale);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -149,9 +152,20 @@ export function DashboardShell({ children }: DashboardShellProps) {
           </div>
           <div className="flex items-center gap-2.5">
             <LanguageSwitcher />
-            <Button size="sm" variant="outline" asChild className="hidden sm:inline-flex">
-              <Link href="/profile">{t.shell.updateProfile}</Link>
-            </Button>
+            <Link
+              href="/profile"
+              className="flex items-center gap-2 rounded-full border border-border bg-surface py-1 pl-1 pr-3 text-xs font-medium text-foreground transition-colors hover:bg-surface-muted"
+              title={t.shell.updateProfile}
+            >
+              <UserAvatar
+                src={profileQuery.data?.avatar_url}
+                name={profileQuery.data?.full_name}
+                size="xs"
+              />
+              <span className="hidden max-w-[140px] truncate sm:inline">
+                {profileQuery.data?.full_name ?? t.shell.updateProfile}
+              </span>
+            </Link>
           </div>
         </header>
 

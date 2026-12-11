@@ -10,10 +10,10 @@ export const marketingDict = {
       startFree: "Dùng thử miễn phí",
     },
     hero: {
-      badge: "AI Career Platform cho nhân sự IT & Engineering",
-      title: "Từ CV chuẩn ATS đến lộ trình 12 tháng và Portfolio chuyên nghiệp",
+      badge: "Nền tảng AI Career đa ngành · 4 Nhóm ngành · 14 Ngành · 59 Chuyên ngành",
+      title: "Từ CV chuẩn ATS đến lộ trình 12 tháng và Portfolio song ngữ chuyên nghiệp",
       subtitle:
-        "Vòng lặp phát triển sự nghiệp khép kín bằng AI giúp nhân sự IT Support, OT Engineer, Data Analyst, Engineer và IT Manager định vị chính xác năng lực và thăng tiến nhanh hơn.",
+        "Vòng lặp phát triển sự nghiệp khép kín bằng AI theo cây ngành nghề 3 cấp độ giúp nhân sự Công nghệ, Kinh doanh, Kỹ thuật sản xuất đến Sức khỏe & Giáo dục định vị năng lực và thăng tiến nhanh hơn.",
       primaryCta: "Phân tích CV miễn phí",
       secondaryCta: "Xem gói Premium 99k",
       footnote:
@@ -57,50 +57,51 @@ export const marketingDict = {
       },
     ],
     roles: {
-      heading: "Thiết kế riêng cho 5 nhóm nhân sự Công nghệ & Kỹ thuật",
-      subheading: "Dữ liệu chuẩn hóa theo từng vai trò giúp kết quả AI chính xác, không chung chung.",
+      heading: "Chuẩn hóa cho 4 Nhóm ngành lớn (14 Ngành · 59 Chuyên ngành)",
+      subheading:
+        "Dữ liệu chuẩn hóa theo cây ngành nghề 3 cấp độ giúp AI chấm ATS, vạch lộ trình 12 tháng và gợi ý chứng chỉ chính xác theo chuyên ngành.",
       challengeTitle: "Bài toán thường gặp",
       outcomeTitle: "Đầu ra từ CareerOS AI",
       items: [
         {
-          id: "it_support",
-          label: "IT Support",
-          challenge: "CV thiên về mô tả xử lý sự cố hàng ngày, khó bứt phá lên Cloud/Security.",
-          outcome: "Chuẩn hóa SLA định lượng, vạch lộ trình 12 tháng lên Cloud Security Engineer.",
-          template: "Template: IT Professional",
-          certs: ["CompTIA Security+", "AWS SAA"],
+          id: "tech-data",
+          label: "Công nghệ & Dữ liệu",
+          challenge:
+            "CV IT, Phần mềm, AI/Data hay An ninh mạng thường thiên về liệt kê công cụ, thiếu số liệu SLA và kiến trúc hệ thống.",
+          outcome:
+            "Chuẩn hóa từ khóa ATS, vạch lộ trình 12 tháng lên Cloud/Security/Data Leader và xuất Portfolio song ngữ VI/EN.",
+          template: "3 Ngành · 10 Chuyên ngành",
+          certs: ["AWS SAA", "CISSP", "Microsoft PL-300"],
         },
         {
-          id: "ot_engineer",
-          label: "OT Engineer",
-          challenge: "Kinh nghiệm SCADA/PLC hiện trường khó khớp từ khóa ATS doanh nghiệp quốc tế.",
-          outcome: "Dịch kinh nghiệm OT sang chuẩn IEC 62443 và lộ trình OT/ICS Security Architect.",
-          template: "Template: Engineer",
-          certs: ["ISA/IEC 62443", "GICSP"],
+          id: "business-marketing-supply-chain",
+          label: "Kinh doanh, Marketing & Chuỗi cung ứng",
+          challenge:
+            "Khó lượng hóa doanh số, ROAS, hiệu suất chuỗi cung ứng hay chỉ số tài chính – nhân sự theo chuẩn doanh nghiệp lớn.",
+          outcome:
+            "Định lượng KPI kinh doanh trên CV, phân tích Skill Gap và xuất bản Portfolio trưng bày chiến dịch & tác động doanh thu.",
+          template: "4 Ngành · 19 Chuyên ngành",
+          certs: ["CFA", "CSCP", "Google Ads / Meta Blueprint"],
         },
         {
-          id: "data_analyst",
-          label: "Data Analyst",
-          challenge: "Khó chứng minh chiều sâu kỹ thuật SQL/BI/Python và tác động doanh thu.",
-          outcome: "Phát hiện Skill Gap sang Analytics Engineer & xuất Portfolio trưng bày KPI.",
-          template: "Template: Data Analyst",
-          certs: ["Microsoft PL-300", "dbt Analytics"],
+          id: "engineering-manufacturing-construction",
+          label: "Kỹ thuật, Sản xuất & Xây dựng",
+          challenge:
+            "Kinh nghiệm hiện trường (Cơ khí, Tự động hóa OT/PLC, Xây dựng, Nông nghiệp CNC) khó dịch sang chuẩn ATS quốc tế.",
+          outcome:
+            "Chuyển đổi kinh nghiệm vận hành nhà máy/dự án sang chuẩn quốc tế (IEC 62443, PMP, Lean Six Sigma) với PDF A4 song ngữ.",
+          template: "3 Ngành · 11 Chuyên ngành",
+          certs: ["PMP", "ISA/IEC 62443", "Lean Six Sigma"],
         },
         {
-          id: "engineer",
-          label: "Engineer",
-          challenge: "Thiếu cấu trúc nhấn mạnh kiến trúc hệ thống, hiệu năng và dự án cá nhân.",
-          outcome: "Tối ưu CV chuẩn ATS + lộ trình Staff/Platform Engineer + Portfolio kèm GitHub.",
-          template: "Template: Engineer",
-          certs: ["AWS SAP", "CKAD"],
-        },
-        {
-          id: "it_manager",
-          label: "IT Manager",
-          challenge: "Cần chuyển dịch ngôn ngữ CV sang quản trị ngân sách, team và chiến lược IT.",
-          outcome: "Biên tập Portfolio phong cách lãnh đạo kèm PDF & QR Code chia sẻ khi networking.",
-          template: "Template: Manager",
-          certs: ["PMP", "ITIL 4", "CISM"],
+          id: "healthcare-education-services",
+          label: "Sức khỏe, Giáo dục & Dịch vụ",
+          challenge:
+            "Hồ sơ chuyên môn Y tế – Dược, Giáo dục, Du lịch – Khách sạn hay Pháp lý cần sự chuẩn mực, rõ chứng chỉ hành nghề.",
+          outcome:
+            "Xây dựng Hồ sơ & Portfolio học thuật/dịch vụ tinh gọn kèm QR Code chia sẻ nhanh và lộ trình nâng chuẩn năng lực 12 tháng.",
+          template: "4 Ngành · 19 Chuyên ngành",
+          certs: ["GCP / Clinical", "TESOL", "CIPD / Legal"],
         },
       ],
     },
@@ -127,7 +128,7 @@ export const marketingDict = {
       ],
     },
     footer: {
-      copyright: "CareerOS AI. Nền tảng phát triển sự nghiệp IT & Engineering.",
+      copyright: "CareerOS AI. Nền tảng phát triển sự nghiệp bằng AI chuẩn 3 cấp độ ngành nghề.",
       login: "Đăng nhập",
       register: "Đăng ký",
     },
@@ -141,10 +142,10 @@ export const marketingDict = {
       startFree: "Start Free",
     },
     hero: {
-      badge: "AI Career Platform for IT & Engineering Professionals",
-      title: "From ATS-ready resumes to a 12-month roadmap and recruiter-ready portfolio",
+      badge: "Cross-Industry AI Career Platform · 4 Groups · 14 Sectors · 59 Specializations",
+      title: "From ATS-ready resumes to a 12-month roadmap and bilingual portfolio",
       subtitle:
-        "A closed-loop AI career platform built for IT Support, OT Engineers, Data Analysts, Software/Systems Engineers, and IT Managers to benchmark skills and advance faster.",
+        "A closed-loop AI career platform built on a 3-level industry taxonomy helping Technology, Business, Engineering, and Healthcare/Education professionals benchmark skills and advance faster.",
       primaryCta: "Analyze Resume Free",
       secondaryCta: "View Premium Plan",
       footnote:
@@ -188,50 +189,51 @@ export const marketingDict = {
       },
     ],
     roles: {
-      heading: "Purpose-built for 5 Technology & Engineering Tracks",
-      subheading: "Role-calibrated benchmarks ensure precise, actionable AI recommendations.",
+      heading: "Calibrated for 4 Industry Groups (14 Sectors · 59 Specializations)",
+      subheading:
+        "A standardized 3-level taxonomy powers accurate ATS scoring, 12-month roadmaps, and domain-specific certifications.",
       challengeTitle: "Common Challenge",
       outcomeTitle: "CareerOS AI Outcome",
       items: [
         {
-          id: "it_support",
-          label: "IT Support",
-          challenge: "Resumes read like daily ticket logs, making it hard to break into Cloud/Security.",
-          outcome: "Quantify SLA impact and generate a 12-month Cloud Security Engineer roadmap.",
-          template: "Template: IT Professional",
-          certs: ["CompTIA Security+", "AWS SAA"],
+          id: "tech-data",
+          label: "Technology & Data",
+          challenge:
+            "IT, Software, AI/Data, and Cybersecurity resumes often list tools without quantified SLA, scale, or architecture impact.",
+          outcome:
+            "Calibrate ATS keywords, build a 12-month Cloud/Data/Security roadmap, and publish separate VI & EN Portfolios.",
+          template: "3 Sectors · 10 Specializations",
+          certs: ["AWS SAA", "CISSP", "Microsoft PL-300"],
         },
         {
-          id: "ot_engineer",
-          label: "OT Engineer",
-          challenge: "Field SCADA/PLC experience rarely matches international enterprise ATS keywords.",
-          outcome: "Translate OT expertise to IEC 62443 standards and an OT/ICS Security Architect plan.",
-          template: "Template: Engineer",
-          certs: ["ISA/IEC 62443", "GICSP"],
+          id: "business-marketing-supply-chain",
+          label: "Business, Marketing & Supply Chain",
+          challenge:
+            "Hard to translate sales growth, ROAS, logistics throughput, or finance/HR KPIs into recruiter-ready achievements.",
+          outcome:
+            "Quantify business impact on your resume, pinpoint Skill Gaps, and publish an executive Portfolio showcasing campaigns & ROI.",
+          template: "4 Sectors · 19 Specializations",
+          certs: ["CFA", "CSCP", "Google Ads / Meta Blueprint"],
         },
         {
-          id: "data_analyst",
-          label: "Data Analyst",
-          challenge: "Hard to prove SQL/BI/Python technical depth alongside measurable business impact.",
-          outcome: "Identify Skill Gaps toward Analytics Engineer and publish a KPI-driven Portfolio.",
-          template: "Template: Data Analyst",
-          certs: ["Microsoft PL-300", "dbt Analytics"],
+          id: "engineering-manufacturing-construction",
+          label: "Engineering, Manufacturing & Construction",
+          challenge:
+            "Field experience across Mechanical, OT/PLC Automation, Construction, and Agri-Biotech rarely maps cleanly to international ATS.",
+          outcome:
+            "Translate plant & project impact into global standards (IEC 62443, PMP, Lean Six Sigma) with bilingual A4 PDF Portfolios.",
+          template: "3 Sectors · 11 Specializations",
+          certs: ["PMP", "ISA/IEC 62443", "Lean Six Sigma"],
         },
         {
-          id: "engineer",
-          label: "Engineer",
-          challenge: "Resumes lack structure highlighting architecture decisions, performance, and scale.",
-          outcome: "ATS-optimized resume + Staff/Platform Engineer roadmap + GitHub-linked Portfolio.",
-          template: "Template: Engineer",
-          certs: ["AWS SAP", "CKAD"],
-        },
-        {
-          id: "it_manager",
-          label: "IT Manager",
-          challenge: "Need to shift resume language toward budgeting, team leadership, and IT strategy.",
-          outcome: "Executive leadership Portfolio with bilingual A4 PDF & networking QR Code.",
-          template: "Template: Manager",
-          certs: ["PMP", "ITIL 4", "CISM"],
+          id: "healthcare-education-services",
+          label: "Healthcare, Education & Services",
+          challenge:
+            "Healthcare, Teaching, Hospitality, and Legal professionals need structured credentials and clear career progression.",
+          outcome:
+            "Publish a polished Portfolio with QR Code networking and a 12-month upskilling roadmap tailored to your specialty.",
+          template: "4 Sectors · 19 Specializations",
+          certs: ["GCP / Clinical", "TESOL", "CIPD / Legal"],
         },
       ],
     },
@@ -258,7 +260,7 @@ export const marketingDict = {
       ],
     },
     footer: {
-      copyright: "CareerOS AI. AI Career Growth Platform for IT & Engineering.",
+      copyright: "CareerOS AI. Cross-Industry AI Career Growth Platform.",
       login: "Sign In",
       register: "Sign Up",
     },

@@ -10,6 +10,7 @@ import { getProfileDict, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useUpdateUserProfileMutation, useUserProfileQuery } from "../hooks/use-profile";
 import { profileFormSchema, type ProfileFormData } from "../schemas";
+import { AvatarUploadCard } from "./AvatarUploadCard";
 import { CertificationsTab } from "./CertificationsTab";
 import { EducationsTab } from "./EducationsTab";
 import { ExperiencesTab } from "./ExperiencesTab";
@@ -28,6 +29,9 @@ const EMPTY_FORM: ProfileFormData = {
   bio: null,
   linkedin_url: null,
   github_url: null,
+  industry_group_code: null,
+  industry_sector_code: null,
+  specialization_code: null,
   experiences: [],
   educations: [],
   skills: [],
@@ -54,8 +58,9 @@ export function ProfileBuilder() {
 
   useEffect(() => {
     if (profileQuery.data) {
-      const { completeness_score: _score, ...rest } = profileQuery.data;
+      const { completeness_score: _score, avatar_url: _avatar, ...rest } = profileQuery.data;
       void _score;
+      void _avatar;
       setFormData(rest);
     }
   }, [profileQuery.data]);
@@ -94,6 +99,11 @@ export function ProfileBuilder() {
 
   return (
     <div className="space-y-6 pb-20 lg:pb-6">
+      <AvatarUploadCard
+        fullName={profileQuery.data?.full_name ?? formData.full_name}
+        avatarUrl={profileQuery.data?.avatar_url}
+      />
+
       <Card>
         <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex-1 space-y-2">

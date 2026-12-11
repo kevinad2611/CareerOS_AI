@@ -299,3 +299,24 @@ async def test_fr024_momo_webhook_verifies_hmac_and_upgrades_premium(
     assert resp.json()["data"]["payment_status"] == "succeeded"
     assert sub.plan == "premium"
     assert sub.ai_quota_limit is None
+
+
+async def test_dev_quota_bypass_only_applies_in_development(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    settings = get_settings()
+    user_id = uuid.uuid4()
+
+    # In development with AI_QUOTA_ENFORCED=false -> bypasses quota check completely
+    monkeypatch.setattr(settings, "app_env", "development")
+    monkeypatch.setattr(settings, "ai_quota_enforced", False)
+    assert settings.is_ai_quota_bypassed is True
+    db_unused = MagicMock()
+    db_unused.scalar = AsyncMock()
+    await enforce_ai_quota_for_user(db_unused, user_id)
+    db_unused.scalar.assert_not_awaited()
+
+    # In production, quota is ALWAYS enforced even if ai_quota_enforced=False
+    monkeypatch.setattr(settings, "app_env", "production")
+    monkeypatch.setattr(settings, "ai_quota_enforced", False)
+    assert settings.is_ai_quota_bypassed is False

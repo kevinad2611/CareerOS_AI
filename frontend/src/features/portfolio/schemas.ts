@@ -39,9 +39,33 @@ export const portfolioTemplateSchema = z.enum([
   "manager",
 ]);
 
+export const localizedPortfolioExperienceSchema = z.object({
+  position: z.string(),
+  company: z.string(),
+  start_date: z.string(),
+  end_date: z.string().nullable().optional(),
+  is_current: z.boolean().optional().default(false),
+  description: z.string().nullable().optional(),
+});
+
+export const localizedPortfolioEducationSchema = z.object({
+  degree: z.string(),
+  field_of_study: z.string().nullable().optional(),
+  institution: z.string(),
+  start_year: z.number().nullable().optional(),
+  end_year: z.number().nullable().optional(),
+});
+
+export const localizedPortfolioCertificationSchema = z.object({
+  name: z.string(),
+  issuer: z.string(),
+  issue_date: z.string().nullable().optional(),
+});
+
 export const portfolioContentSchema = z.object({
   hero_title: z.string(),
   hero_subtitle: z.string(),
+  localized_location: z.string().nullable().optional(),
   about: z.string(),
   core_skills: z.array(z.string()),
   highlights: z.array(
@@ -59,12 +83,16 @@ export const portfolioContentSchema = z.object({
       technologies: z.array(z.string()),
     }),
   ),
+  experiences: z.array(localizedPortfolioExperienceSchema).optional().default([]),
+  educations: z.array(localizedPortfolioEducationSchema).optional().default([]),
+  certifications: z.array(localizedPortfolioCertificationSchema).optional().default([]),
   call_to_action: z.string(),
   language: z.enum(["vi", "en"]).optional().default("vi"),
 });
 
 export const portfolioResponseSchema = z.object({
   portfolio_id: z.string(),
+  language: z.enum(["vi", "en"]).optional().default("vi"),
   template: portfolioTemplateSchema,
   slug: z.string(),
   portfolio_url: z.string(),
@@ -85,6 +113,12 @@ export const publicPortfolioSchema = z.object({
   location: z.string().nullable().optional(),
   linkedin_url: z.string().nullable().optional(),
   github_url: z.string().nullable().optional(),
+  avatar_url: z.string().nullable().optional(),
+  industry_group_code: z.string().nullable().optional(),
+  industry_sector_code: z.string().nullable().optional(),
+  specialization_code: z.string().nullable().optional(),
+  language: z.enum(["vi", "en"]).optional().default("vi"),
+  alternate_slugs: z.record(z.string(), z.string()).optional().default({}),
   template: portfolioTemplateSchema,
   slug: z.string(),
   portfolio_url: z.string(),
@@ -104,7 +138,7 @@ export const generatePortfolioInputSchema = z.object({
     .toLowerCase()
     .refine(
       (v) => v === "" || /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(v),
-      "Slug chỉ gồm chữ thường, chữ số và dấu gạch ngang (vd: nguyen-van-a).",
+      "Slug chỉ gồm chữ thường, chữ số và dấu gạch ngang (vd: nguyen-van-a-vi).",
     )
     .optional(),
 });

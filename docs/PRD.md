@@ -52,6 +52,13 @@ Nhân sự ngành Công nghệ & Kỹ thuật (IT Support, OT Engineer, Data Ana
 | 4 | **Engineer** | Software, DevOps, Cloud, QA, Electrical/Mechanical Engineer | Nhấn mạnh tác động kỹ thuật trong CV, xác định chứng chỉ giá trị cao, dựng Portfolio Engineer kèm dự án thực tế |
 | 5 | **IT Manager** | Team Lead, Tech Lead, Project/IT Manager | Chuyển dịch ngôn ngữ CV sang năng lực quản trị/ngân sách/chiến lược, xây Portfolio phong cách Manager kèm QR Code networking |
 
+### 3.1 Chuẩn hóa Cây Ngành nghề 3 Cấp độ (Career Industry Taxonomy)
+Để mở rộng phân loại ngành nghề chính xác mà vẫn giữ tương thích ngược 100% với 5 User Classes MVP cốt lõi, hồ sơ người dùng (`user_profiles`) hỗ trợ **Cây ngành nghề 3 cấp độ** gồm **4 Nhóm ngành lớn → 14 Ngành nghề → 59 Chuyên ngành cụ thể** (chi tiết tại [CAREER_TAXONOMY.md](./CAREER_TAXONOMY.md)):
+1. **Công nghệ & Dữ liệu** (`tech-data`): 3 ngành (`it-software`, `ai-data-science`, `cybersecurity-fintech`) — 10 chuyên ngành.
+2. **Kinh doanh, Marketing & Chuỗi cung ứng** (`business-marketing-supply-chain`): 4 ngành (`sales-ecommerce`, `marketing-digital-media`, `logistics-supply-chain`, `finance-banking-accounting-hr`) — 19 chuyên ngành.
+3. **Kỹ thuật, Sản xuất & Xây dựng** (`engineering-manufacturing-construction`): 3 ngành (`mechanical-automotive-automation`, `architecture-construction-environment`, `agriculture-forestry-fisheries-biotech`) — 11 chuyên ngành.
+4. **Sức khỏe, Giáo dục & Dịch vụ** (`health-education-services`): 4 ngành (`healthcare-pharmacy-wellness`, `education-training-languages`, `hospitality-tourism-culinary`, `law-admin-psychology-social`) — 19 chuyên ngành.
+
 ---
 
 ## 4. Sơ đồ luồng người dùng (User Flows — 4 Kịch bản UAT cốt lõi)
@@ -82,24 +89,23 @@ flowchart LR
 6. Trong **< 10 giây**, UI hiển thị: **ATS Score (0–100)**, **Resume Summary**, **Extracted Skills**, **Strengths**, **Weaknesses**, và **Actionable Recommendations** đúng ngôn ngữ đã chọn.
 7. Quota của user Free giảm 1 lượt (tự động làm mới trên Dashboard & Banner) và ghi log vào `ai_usage_logs`.
 
-#### UAT-02: Career Roadmap & Skill Gap (Cố vấn lộ trình 12 tháng)
-1. Người dùng mở **AI Career Coach**, hệ thống tự điền `Current Role` và kỹ năng từ Profile/CV (cho phép chỉnh sửa), chọn ngôn ngữ đầu ra (`VI` | `EN`) và nhập `Target Role` (ví dụ: `IT Support` -> `Cloud Security Engineer`).
-2. Người dùng nhấn **Tạo 12-Month Roadmap & Skill Gap** -> gọi `POST /api/v1/career/roadmap` và `POST /api/v1/career/skill-gap` kèm `language: "vi" | "en"`.
-3. Backend kiểm tra AI Quota, truy vấn chuẩn kỹ năng/embedding qua Qdrant (BGE-M3), định tuyến AI Gateway (`GPT-5` cho Roadmap, `Gemini` cho Skill Gap, kèm fallback tự động).
-4. Trong **< 10 giây**, UI hiển thị:
+#### UAT-02: Career Roadmap & Skill Gap (Cố vấn lộ trình 12 tháng theo Cây ngành nghề 3 cấp độ)
+1. Người dùng mở **AI Career Coach**, chọn hoặc giữ nguyên **Cây ngành nghề 3 cấp độ** (`Cấp 1 → Cấp 2 → Cấp 3` thuộc 4 Nhóm / 14 Ngành / 59 Chuyên ngành), xem **Gợi ý nhanh theo nhóm ngành** (hoặc tự nhập `Current Role` → `Target Role`), chọn ngôn ngữ đầu ra (`VI` | `EN`).
+2. Người dùng nhấn **Tạo 12-Month Roadmap & Skill Gap** -> gọi `POST /api/v1/career/roadmap` và `POST /api/v1/career/skill-gap` kèm `language: "vi" | "en"` và 3 mã phân cấp ngành nghề tùy chọn (`industry_group_code`, `industry_sector_code`, `specialization_code`).
+3. Backend kiểm tra AI Quota (tự bỏ qua chỉ khi `APP_ENV=development` và `AI_QUOTA_ENFORCED=false`), truy vấn benchmark theo Nhóm ngành/Qdrant (BGE-M3), định tuyến AI Gateway (`GPT-5` cho Roadmap, `Gemini` cho Skill Gap, kèm fallback đa tầng & retry `503/429` trong `GeminiProvider`).
+4. Trong **< 10 giây**, UI hiển thị kèm badge phân cấp 3 cấp độ:
    - **12-Month Career Roadmap** chia theo 4 quý / 12 tháng với **≥ 12 hành động cụ thể** (hỗ trợ đánh dấu hoàn thành từng milestone qua `PATCH /api/v1/career/roadmap/{id}/milestones`).
    - **Skill Gap Analysis** đối chiếu kỹ năng hiện tại vs kỹ năng còn thiếu (mức ưu tiên High/Medium/Low).
-   - **Certification Suggestions** danh sách chứng chỉ khuyến nghị kèm lý do & thời điểm thi.
+   - **Certification Suggestions** danh sách chứng chỉ khuyến nghị đúng chuyên ngành kèm lý do & thời điểm thi.
 
-#### UAT-03: Portfolio Generation (Tạo Portfolio đa định dạng song ngữ VI/EN)
-1. Người dùng mở **AI Portfolio Generator**, rà soát dữ liệu lấy từ Profile & CV.
-2. Chọn 1 trong **4 Templates**: `IT Professional`, `Data Analyst`, `Engineer`, hoặc `Manager`, chọn ngôn ngữ xuất bản (`Tiếng Việt (VI)` hoặc `English (EN)`), nhập `slug` mong muốn (hoặc tự sinh).
-3. Nhấn **Tạo Portfolio Website + PDF + QR** -> gọi `POST /api/v1/portfolio/generate` kèm `language: "vi" | "en"`.
-4. Backend gọi AI Gateway (`Claude`, kèm fallback tự động) để biên tập nội dung Portfolio đúng ngôn ngữ đã chọn, lưu DB `portfolios` (gồm `content.language`), sinh file **PDF Portfolio A4 song ngữ** (`fpdf2` với font Unicode TTF) & ảnh **QR Code** lưu lên Cloudflare R2 (hoặc local asset ở dev).
-5. Người dùng nhận được:
-   - **Public Website URL** (`portfolio_url`: `/p/{slug}`) truy cập được không cần đăng nhập, hiển thị đúng nhãn mục theo ngôn ngữ xuất bản và có nút chuyển đổi `VI | EN` cho nhà tuyển dụng (hỗ trợ `?lang=vi|en`).
-   - Nút tải xuống **PDF Portfolio** (`pdf_url`).
-   - Ảnh **QR Code** (`qr_url`) quét mở đúng Public URL và nút tải xuống.
+#### UAT-03: Portfolio Generation (Tạo 2 phiên bản Portfolio VI & EN độc lập, 100% đơn ngữ)
+1. Người dùng mở **AI Portfolio Generator**, chọn tab phiên bản **`🇻🇳 Portfolio Tiếng Việt (VI)`** hoặc **`🇬🇧 English Portfolio (EN)`** (`PortfolioVersionTabs` độc lập, không ghi đè nhau).
+2. Chọn 1 trong **4 Templates**: `IT Professional`, `Data Analyst`, `Engineer`, hoặc `Manager`, nhập `slug` riêng cho phiên bản đó (hoặc để trống để hệ thống tự sinh `{ho-ten}-vi` / `{ho-ten}-en`).
+3. Nhấn **Tạo/Cập nhật Portfolio bằng AI** -> gọi `POST /api/v1/portfolio/generate` kèm `language: "vi" | "en"`.
+4. Backend gọi AI Gateway (`Claude`, kèm fallback tự động) để biên tập & dịch **100% mọi mục** (Hero, Địa điểm `localized_location`, About, Core Skills, Projects, **Kinh nghiệm `experiences`**, **Học vấn `educations`**, **Chứng chỉ `certifications`**, CTA) theo đúng 1 ngôn ngữ duy nhất (**Zero Mixed-Language**), lưu độc lập theo `(user_id, language)` trong bảng `portfolios`, sinh file **PDF Portfolio A4 đơn ngữ** (`fpdf2` + font Unicode TTF + ảnh đại diện) & ảnh **QR Code** riêng lên Cloudflare R2 (hoặc local asset ở dev).
+5. Người dùng nhận được riêng cho từng phiên bản VI & EN:
+   - **Public Website URL** (`portfolio_url`: `/p/{slug}`) truy cập ẩn danh `< 2s`, khóa cứng theo ngôn ngữ của bản đó; khi xuất bản đủ cả 2 bản VI và EN sẽ hiển thị liên kết chuyển trang thật (`/p/{slug-vi}` ↔ `/p/{slug-en}`) thông qua `alternate_slugs`.
+   - Nút tải xuống **PDF Portfolio** (`pdf_url`) và ảnh **QR Code** (`qr_url`) riêng cho từng ngôn ngữ.
 
 #### UAT-04: Subscription Upgrade (Nâng cấp gói Premium 99.000 VNĐ/tháng)
 1. Người dùng Free đã dùng hết 5 lượt AI/tháng (hoặc chủ động bấm nút **Nâng cấp Premium**).
@@ -124,9 +130,9 @@ flowchart LR
 | **FR-005** | Khôi phục mật khẩu qua email (Forgot / Reset Password) | `POST /api/v1/auth/forgot-password`, `POST /api/v1/auth/reset-password` |
 
 **Acceptance Criteria (Tiêu chí nghiệm thu):**
-- [x] **FR-001:** Đăng ký thành công với email hợp lệ và mật khẩu mạnh (≥ 8 ký tự, gồm chữ hoa, chữ thường, số); email trùng trả về HTTP `409 Conflict`; tự động khởi tạo bản ghi `users`, `user_profiles` trống và `subscriptions` gói `free`.
-- [x] **FR-002:** Gửi email xác thực sau đăng ký; tài khoản chưa xác thực nhận thông báo rõ ràng và có nút gửi lại email xác thực.
-- [x] **FR-003:** Đăng nhập đúng thông tin trả về `access_token`, `refresh_token`, thông tin user trong `< 2s`; hỗ trợ xác thực JWT **ES256 JWKS** (Supabase Cloud) và fallback HS256; sai mật khẩu trả về HTTP `401 Unauthorized` không lộ email có tồn tại hay không; bật rate limiting chống brute-force.
+- [x] **FR-001:** Đăng ký thành công với email hợp lệ, mật khẩu mạnh (≥ 8 ký tự, gồm chữ hoa, chữ thường, số) và **Nhóm ngành nghề 3 cấp độ** (`industry_group_code`, `industry_sector_code`, `specialization_code` theo `CAREER_TAXONOMY.md`, tự suy diễn `user_class` tương thích ngược); mã phân cấp không hợp lệ trả về HTTP `422`, email trùng trả về HTTP `409 Conflict`; tự động khởi tạo bản ghi `users`, `user_profiles` (kèm nhánh ngành nghề đã chọn) và `subscriptions` gói `free`.
+- [x] **FR-002:** Gửi email xác thực sau đăng ký; màn hình `/verify-email` hiển thị email & badge ngành nghề vừa đăng ký, tài khoản chưa xác thực nhận thông báo rõ ràng và có nút gửi lại email xác thực.
+- [x] **FR-003:** Đăng nhập đúng thông tin trả về `access_token`, `refresh_token`, thông tin user (gồm `industry_group_code`, `industry_sector_code`, `specialization_code` và `user_class`) trong `< 2s`; hỗ trợ xác thực JWT **ES256 JWKS** (Supabase Cloud) và fallback HS256; sai mật khẩu trả về HTTP `401 Unauthorized` không lộ email có tồn tại hay không; bật rate limiting chống brute-force.
 - [x] **FR-004:** Refresh Token hợp lệ cấp mới Access Token thành công; gọi `/auth/logout` thu hồi session, Access/Refresh Token cũ không còn dùng được.
 - [x] **FR-005:** Gửi link đặt lại mật khẩu có thời hạn (TTL ≤ 1 giờ); đặt lại mật khẩu thành công cho phép đăng nhập bằng mật khẩu mới ngay lập tức.
 
@@ -137,14 +143,14 @@ flowchart LR
 
 | Mã FR | Chức năng | Endpoint liên kết |
 | :--- | :--- | :--- |
-| **FR-006** | Xem và cập nhật thông tin cá nhân (Họ tên, Title, User Class, Current Role, Target Role, Bio, Location, LinkedIn/GitHub) | `GET /api/v1/users/profile`, `PUT /api/v1/users/profile` |
+| **FR-006** | Xem và cập nhật thông tin cá nhân (Họ tên, **Ảnh đại diện Avatar**, **Cây ngành nghề 3 cấp độ**, Title, User Class, Current Role, Target Role, Bio, Location, LinkedIn/GitHub) | `GET/PUT /api/v1/users/profile`, `POST/DELETE /api/v1/users/profile/avatar`, `GET /api/v1/users/career-taxonomy` |
 | **FR-007** | Thêm, sửa, xóa Kinh nghiệm làm việc (`experiences`) | `PUT /api/v1/users/profile` |
 | **FR-008** | Thêm, sửa, xóa Học vấn (`educations`) | `PUT /api/v1/users/profile` |
 | **FR-009** | Quản lý Kỹ năng & mức độ thành thạo (`skills`, `user_skills`) | `PUT /api/v1/users/profile` |
 | **FR-010** | Thêm, sửa, xóa Chứng chỉ chuyên môn (`certifications`) | `PUT /api/v1/users/profile` |
 
 **Acceptance Criteria (Tiêu chí nghiệm thu):**
-- [x] **FR-006:** `GET /api/v1/users/profile` trả về toàn bộ cấu trúc hồ sơ (personal info + 4 mảng con) trong `< 2s`; hỗ trợ chọn nhóm người dùng trong 5 User Classes chuẩn.
+- [x] **FR-006:** `GET /api/v1/users/profile` trả về toàn bộ cấu trúc hồ sơ (personal info gồm `avatar_url`, phân cấp 3 cấp độ `industry_group_code / industry_sector_code / specialization_code` + 4 mảng con) trong `< 2s`; `GET /api/v1/users/career-taxonomy` trả về cây 3 cấp chuẩn (`4 nhóm → 14 ngành → 59 chuyên ngành`, song ngữ VI/EN) kèm kiểm tra tính hợp lệ phân cấp (sai nhánh trả `422`); `POST/DELETE /api/v1/users/profile/avatar` hỗ trợ tải/xóa ảnh đại diện (JPG/PNG/WebP ≤ 5 MB, tự cắt vuông `512×512` và xóa EXIF/GPS) hiển thị đồng bộ trên App Shell, Dashboard, CV Analyzer, Portfolio & PDF A4.
 - [x] **FR-007:** Lưu danh sách kinh nghiệm làm việc (công ty, vị trí `position`, từ ngày, đến ngày/hiện tại, mô tả thành tựu); validate `end_date >= start_date`.
 - [x] **FR-008:** Lưu danh sách học vấn (trường, chuyên ngành, bằng cấp, năm bắt đầu/tốt nghiệp).
 - [x] **FR-009:** Thêm kỹ năng với cấp độ (`beginner`, `intermediate`, `advanced`, `expert`) và số năm kinh nghiệm; tránh trùng lặp kỹ năng cho cùng một user.
@@ -166,9 +172,10 @@ flowchart LR
 **Acceptance Criteria (Tiêu chí nghiệm thu):**
 - [x] **FR-011:** Chấp nhận file `.pdf` và `.docx` dung lượng `≤ 10 MB`; từ chối định dạng khác hoặc file giả mạo MIME type bằng HTTP `400/422`; file lưu thành công trên Cloudflare R2 (hoặc `.local_storage/` trong môi trường `development` khi chưa cấu hình R2) và ghi metadata vào bảng `resumes`.
 - [x] **FR-012:** Trích xuất chính xác nội dung tiếng Anh và tiếng Việt có dấu từ file PDF/DOCX; file PDF scan không có text layer trả thông báo lỗi rõ ràng hướng dẫn tải file có text layer.
-- [x] **FR-013:** `POST /api/v1/resume/analyze` (hỗ trợ tùy chọn `language: "vi" | "en"`) trả về `ats_score` kiểu số nguyên `0..100` kèm điểm thành phần (formatting, keywords, impact, completeness) trong thời gian **< 10 giây**; tự động fallback `GPT-5 -> Claude -> provider đã cấu hình key`.
+- [x] **FR-013:** `POST /api/v1/resume/analyze` (hỗ trợ tùy chọn `language: "vi" | "en"`, tự nạp ngữ cảnh ngành nghề 3 cấp độ `career_taxonomy_path` từ hồ sơ người dùng vào AI Prompt đa ngành) trả về `ats_score` kiểu số nguyên `0..100` kèm điểm thành phần (formatting, keywords, impact, completeness) trong thời gian **< 10 giây**; tự động fallback `GPT-5 -> Claude -> provider đã cấu hình key`.
 - [x] **FR-014:** Kết quả JSON chứa `summary` (2–4 câu sắc bén đúng ngôn ngữ đã chọn) và mảng `extracted_skills` không rỗng; cho phép 1-click đồng bộ kỹ năng vào User Profile.
-- [x] **FR-015:** Kết quả JSON chứa tối thiểu 3 `strengths`, 3 `weaknesses`, và 3 `recommendations` có hành động cụ thể; lưu kết quả vào `resume_analysis`, ghi log vào `ai_usage_logs` và đồng bộ điểm ATS ngay lên Dashboard.
+- [x] **FR-015:** Kết quả JSON chứa tối thiểu 3 `strengths`, 3 `weaknesses`, và 3 `recommendations` có hành động cụ thể; lưu kết quả vào `resume_analysis`, ghi log vào `ai_usage_logs`, hiển thị kèm ảnh đại diện ứng viên trên báo cáo CV (`AtsScoreCard`) và đồng bộ điểm ATS ngay lên Dashboard.
+- [x] **FR-015b (ATS CV Generator — Zero Hallucination & Zero Mixed-Language):** `POST /api/v1/resume/generate-from-profile` tổng hợp 100% dữ liệu thật từ Hồ sơ cá nhân (`user_profiles`, `experiences`, `educations`, `skills`, `certifications`, cây ngành nghề 3 cấp), áp dụng **động cơ chống ảo giác 3 lớp & Zero Mixed-Language Repair Gate ở tầng mã nguồn Python** (`cv_builder.py`: khóa cứng ngày tháng/liên hệ từ DB theo `source_index`, neo kỹ năng theo `source_index` để dịch chuẩn 100% `VI|EN` mà vẫn chặn tuyệt đối kỹ năng bịa đặt, quét chặn số liệu ảo, tự động phát hiện & sửa mọi ký tự/câu rò rỉ ngôn ngữ, bỏ qua mục rỗng, từ chối hồ sơ trống `422 PROFILE_DATA_INSUFFICIENT`), xuất đồng thời **PDF A4 1 cột căn lề trái có text layer (`fpdf2`)** và **Word `.docx` (`python-docx`)** chuẩn 8 tiêu chí ATS (tùy chọn nhúng ảnh đại diện mặc định TẮT), lưu thẳng vào bảng `resumes` để chấm điểm ATS ngay trong 1 cú bấm.
 
 ---
 
@@ -182,9 +189,9 @@ flowchart LR
 | **FR-018** | Gợi ý **Certification Suggestions** phù hợp lộ trình & vai trò mục tiêu | `POST /api/v1/career/roadmap`, `POST /api/v1/career/skill-gap` |
 
 **Acceptance Criteria (Tiêu chí nghiệm thu):**
-- [x] **FR-016:** Nhận đầu vào `current_role`, `target_role`, `language: "vi" | "en"` (và context từ Profile/CV), trả về lộ trình 12 tháng trong **< 10 giây** gồm **≥ 12 hành động cụ thể** (ít nhất 1 hành động có milestone rõ ràng cho mỗi tháng 1..12), hỗ trợ đánh dấu hoàn thành từng milestone và lưu vào bảng `career_roadmaps`.
-- [x] **FR-017:** Trả về danh sách kỹ năng đã có (`matched_skills`), kỹ năng còn thiếu (`missing_skills` với `current_level`, `required_level`, `priority: high|medium|low`, `recommended_action` đúng ngôn ngữ `vi|en`) trong **< 10 giây** và lưu vào bảng `skill_gaps`.
-- [x] **FR-018:** Đề xuất tối thiểu 2–4 chứng chỉ uy tín đúng ngành (ví dụ: CompTIA/AWS/CKA/PL-300/PMP/IEC 62443 tùy 5 User Classes) kèm thời điểm khuyến nghị trong 12 tháng.
+- [x] **FR-016:** Nhận đầu vào `current_role`, `target_role`, `language: "vi" | "en"` và mã phân cấp ngành nghề 3 cấp độ tùy chọn (`industry_group_code`, `industry_sector_code`, `specialization_code` từ `CAREER_TAXONOMY.md` — tự lấy từ Profile nếu bỏ trống), trả về lộ trình 12 tháng trong **< 10 giây** gồm **≥ 12 hành động cụ thể** (ít nhất 1 hành động có milestone rõ ràng cho mỗi tháng 1..12), hỗ trợ đánh dấu hoàn thành từng milestone và lưu vào bảng `career_roadmaps`.
+- [x] **FR-017:** Trả về danh sách kỹ năng đã có (`matched_skills`), kỹ năng còn thiếu (`missing_skills` với `current_level`, `required_level`, `priority: high|medium|low`, `recommended_action` hiệu chỉnh theo 4 Nhóm ngành lớn & ngôn ngữ `vi|en`) trong **< 10 giây** và lưu vào bảng `skill_gaps`.
+- [x] **FR-018:** Đề xuất tối thiểu 2–4 chứng chỉ uy tín đúng chuyên ngành (bao phủ cả 4 Nhóm ngành lớn trong `CAREER_TAXONOMY.md`: Công nghệ & Dữ liệu; Kinh doanh, Marketing & Chuỗi cung ứng; Kỹ thuật, Sản xuất & Xây dựng; Sức khỏe, Giáo dục & Dịch vụ) kèm thời điểm khuyến nghị trong 12 tháng.
 
 ---
 
@@ -198,9 +205,9 @@ flowchart LR
 | **FR-021** | Tạo **QR Code Portfolio** trỏ về Public URL, lưu trên Cloudflare R2 | `POST /api/v1/portfolio/generate` |
 
 **Acceptance Criteria (Tiêu chí nghiệm thu):**
-- [x] **FR-019:** Hỗ trợ chính xác 4 template: `it_professional`, `data_analyst`, `engineer`, `manager` kèm tùy chọn ngôn ngữ `language: "vi" | "en"`; sinh nội dung qua AI Gateway (< 10s); Public URL `/p/{slug}` (`portfolio_url`) mở được ở trình duyệt ẩn danh (không cần đăng nhập) trong `< 2s` với đầy đủ SEO meta tags và bộ chuyển nhãn `VI | EN`.
-- [x] **FR-020:** Sinh file PDF Portfolio A4 song ngữ (`pdf_url`, sử dụng `fpdf2` + font Unicode TTF hỗ trợ đầy đủ dấu tiếng Việt và tiêu đề mục VI/EN), lưu trên Cloudflare R2 (hoặc local asset ở dev) và trả về URL tải xuống hoạt động.
-- [x] **FR-021:** Sinh ảnh QR Code (`qr_url`) sắc nét lưu trên Cloudflare R2 (hoặc local asset ở dev); khi quét mã QR dẫn đúng về URL công khai `/p/{slug}` của người dùng.
+- [x] **FR-019:** Hỗ trợ chính xác 4 template (`it_professional`, `data_analyst`, `engineer`, `manager`) và tách **2 phiên bản Portfolio hoàn toàn độc lập theo ngôn ngữ (`vi` và `en`)** cho mỗi người dùng (mỗi bản có `slug`, `portfolio_url`, `template`, `pdf_url`, `qr_url` riêng — không ghi đè lẫn nhau); AI biên tập & dịch 100% đồng bộ mọi trường (`hero_title`, `hero_subtitle`, `localized_location`, `about`, `core_skills`, `highlights`, `projects`, `experiences`, `educations`, `certifications`, `call_to_action`) theo đúng 1 ngôn ngữ duy nhất (**Zero Mixed-Language**); Public URL `/p/{slug}` mở được ở trình duyệt ẩn danh trong `< 2s`, khóa cứng theo ngôn ngữ của bản đó và hiển thị liên kết chuyển trang thật (`/p/{slug-vi}` ↔ `/p/{slug-en}`) khi người dùng đã xuất bản cả 2 phiên bản.
+- [x] **FR-020:** Sinh file PDF Portfolio A4 riêng biệt cho từng phiên bản (`portfolio-vi.pdf` / `portfolio-en.pdf`, sử dụng `fpdf2` + font Unicode TTF hỗ trợ đầy đủ dấu tiếng Việt, nhúng ảnh đại diện ở Header, hiển thị địa điểm, chuyên ngành, kinh nghiệm, học vấn & chứng chỉ 100% theo đúng 1 ngôn ngữ duy nhất), lưu trên Cloudflare R2 (hoặc local asset ở dev) và trả về URL tải xuống hoạt động.
+- [x] **FR-021:** Sinh ảnh QR Code riêng cho từng phiên bản (`qr-vi.png` / `qr-en.png`) lưu trên Cloudflare R2 (hoặc local asset ở dev); khi quét mã QR dẫn đúng về URL công khai `/p/{slug}` của phiên bản ngôn ngữ tương ứng.
 
 ---
 
@@ -218,11 +225,11 @@ flowchart LR
 - [x] **FR-022:** `GET /api/v1/subscription/status` trả về chính xác `plan` (`free` | `premium`), `status`, `ai_quota_limit` (`5` hoặc `null` cho unlimited), `ai_quota_used`, `ai_quota_remaining`, `expires_at` trong `< 2s`; Frontend tự động đồng bộ lại quota ngay sau mỗi lượt gọi AI thành công.
 - [x] **FR-023:** `POST /api/v1/subscription/checkout` với `gateway: "vnpay" | "momo"` tạo bản ghi `payments` (`status = pending`, `amount = 99000`, `currency = VND`) và trả về `checkout_url` hợp lệ.
 - [x] **FR-024:** Webhook VNPay/MoMo xác thực chữ ký HMAC bắt buộc, chống xử lý trùng (idempotency bằng `transaction_id`), nâng cấp `subscriptions` lên `premium` (hạn 30 ngày), tự động retry qua Celery nếu lỗi tạm thời, và ghi đầy đủ vào `audit_logs`.
-- [x] **FR-025:** Người dùng Free thực hiện thành công 5 lượt AI trong tháng; từ lượt thứ 6 trở đi, hệ thống từ chối trước khi gọi AI provider với HTTP `402 Payment Required` (`code: "AI_QUOTA_EXCEEDED"`); người dùng Premium gọi không giới hạn theo gói.
+- [x] **FR-025:** Người dùng Free thực hiện thành công 5 lượt AI trong tháng; từ lượt thứ 6 trở đi, hệ thống từ chối trước khi gọi AI provider với HTTP `402 Payment Required` (`code: "AI_QUOTA_EXCEEDED"`); người dùng Premium gọi không giới hạn theo gói. *(Giai đoạn phát triển local hỗ trợ cờ `AI_QUOTA_ENFORCED=false` chỉ có hiệu lực khi `APP_ENV=development`; trên UAT/Production luôn bắt buộc cưỡng chế quota.)*
 
 ### Yêu cầu phi chức năng bổ sung đã triển khai (Song ngữ VI / EN)
 - [x] **NFR-I18N-01:** Toàn bộ 15 routes giao diện (Landing, Auth, Dashboard, Profile, Resume, Career, Portfolio, Public `/p/[slug]`, Billing) chuyển đổi tức thì giữa **Tiếng Việt (`vi`)** và **Tiếng Anh (`en`)** qua nút `VI | EN`, đồng bộ SSR/CSR bằng cookie `careeros_locale` + `localStorage` không lỗi hydration.
-- [x] **NFR-I18N-02:** Các tính năng AI cốt lõi (CV Analysis, Career Roadmap & Skill Gap, Portfolio Website + PDF A4) cung cấp bộ chọn ngôn ngữ đầu ra độc lập (`VI` | `EN`) ngay trên form thao tác.
+- [x] **NFR-I18N-02:** Toàn bộ tính năng AI cốt lõi (**Tạo CV chuẩn ATS PDF/DOCX**, **Phân tích CV**, **Career Roadmap & Skill Gap**, **Portfolio Website + PDF A4 tách biệt VI & EN**) đều hỗ trợ chọn ngôn ngữ đầu ra độc lập (`VI` | `EN`) kèm cơ chế **Zero Mixed-Language** bảo đảm không bao giờ lẫn nửa tiếng Việt nửa tiếng Anh.
 
 ---
 

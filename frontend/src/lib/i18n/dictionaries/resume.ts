@@ -2,11 +2,61 @@ import type { Locale } from "../types";
 
 export const resumeDict = {
   vi: {
-    pageTitle: "AI Resume Analyzer",
-    pageSubtitle: "Đo điểm ATS Score (0–100), trích xuất kỹ năng và nhận đề xuất tối ưu CV song ngữ VI/EN trong dưới 10 giây.",
+    pageTitle: "AI Resume Studio & ATS Analyzer",
+    pageSubtitle:
+      "Tạo CV chuẩn ATS (PDF A4 + Word DOCX) từ 100% dữ liệu thật trong Hồ sơ cá nhân hoặc tải lên CV để chấm điểm ATS song ngữ VI/EN trong dưới 10 giây.",
+    tabs: {
+      analyze: "Tải lên & Phân tích CV",
+      generate: "Tạo CV chuẩn ATS từ Hồ sơ",
+    },
+    generator: {
+      cardTitle: "Tạo CV chuẩn ATS từ dữ liệu Hồ sơ cá nhân",
+      cardSubtitle:
+        "Khóa cứng 100% thông tin thật (Họ tên, Email, Kinh nghiệm, Học vấn, Kỹ năng, Chứng chỉ) — tuyệt đối không bịa thêm công ty, ngày tháng, kỹ năng hay số liệu ảo.",
+      factsTitle: "Dữ liệu thật sẽ đưa vào CV",
+      editProfileLink: "Chỉnh sửa Hồ sơ →",
+      expCount: (n: number) => `${n} kinh nghiệm`,
+      eduCount: (n: number) => `${n} học vấn`,
+      skillCount: (n: number) => `${n} kỹ năng`,
+      certCount: (n: number) => `${n} chứng chỉ`,
+      emptySectionsNote:
+        "Các mục đang có 0 bản ghi sẽ được bỏ qua hoàn toàn — AI không bao giờ tự bịa nội dung thay thế.",
+      insufficientProfile:
+        "Hồ sơ cá nhân hiện chưa có dữ liệu Kinh nghiệm, Học vấn, Kỹ năng hoặc Giới thiệu. Hãy cập nhật Hồ sơ trước khi tạo CV chuẩn ATS.",
+      outputLangLabel: "Ngôn ngữ xuất bản CV (100% đơn ngữ)",
+      outputLangHelper: "Áp dụng đồng bộ cho toàn bộ tiêu đề mục, nội dung, PDF A4 và file Word (.docx).",
+      avatarToggleLabel: "Nhúng ảnh đại diện vào CV",
+      avatarToggleHint:
+        "Khuyến nghị TẮT theo chuẩn ATS quốc tế (Mỹ/EU); có thể bật khi ứng tuyển doanh nghiệp tại Việt Nam.",
+      generateCta: "Tạo CV chuẩn ATS (PDF + DOCX)",
+      stepperTitle: "Đang kiểm định dữ liệu thật & xuất CV chuẩn ATS...",
+      steps: [
+        "Bước 1: Đọc dữ liệu gốc từ Hồ sơ (Kinh nghiệm, Học vấn, Kỹ năng, Chứng chỉ)",
+        "Bước 2: AI biên tập câu chữ chuẩn ATS theo đúng ngôn ngữ & khóa cứng 100% sự thật",
+        "Bước 3: Kiểm định chống ảo giác (8 tiêu chí ATS) & xuất PDF A4 + Word (.docx)",
+      ],
+      groundingBadge: (count: number) => `Đã xác thực ${count} dữ kiện thật · Zero Hallucination`,
+      filteredSkillsNote: (skills: string[]) =>
+        `Bộ lọc chống ảo giác đã chặn kỹ năng không có trong hồ sơ: ${skills.join(", ")}`,
+      sanitizedNumbersNote: (nums: string[]) =>
+        `Bộ lọc đã loại bỏ số liệu không khớp hồ sơ gốc: ${nums.join(", ")}`,
+      downloadPdf: "Tải PDF (A4)",
+      downloadDocx: "Tải Word (.docx)",
+      scoreNow: "Chấm điểm ATS ngay",
+      checklistTitle: "8 Tiêu chí chuẩn máy đọc ATS & Chống ảo giác",
+      previewTitle: "Bản xem trước CV chuẩn ATS (1 cột)",
+      headings: {
+        summary: "TÓM TẮT CHUYÊN MÔN",
+        skills: "KỸ NĂNG CHUYÊN MÔN",
+        experience: "KINH NGHIỆM LÀM VIỆC",
+        education: "HỌC VẤN",
+        certifications: "CHỨNG CHỈ CHUYÊN MÔN",
+        present: "Hiện tại",
+      },
+    },
     uploadCardTitle: "Tải lên CV để phân tích ATS",
     targetRoleLabel: "Vị trí mục tiêu (tùy chọn)",
-    targetRolePlaceholder: "VD: Cloud Security Engineer, Senior Data Analyst...",
+    targetRolePlaceholder: "VD: Cloud Security Engineer, Marketing Manager, Financial Analyst...",
     analyzeCta: "Phân tích CV bằng AI",
     stepperTitle: "AI Gateway đang phân tích CV chuẩn ATS...",
     steps: [
@@ -53,14 +103,66 @@ export const resumeDict = {
       uploadError: "Không thể tải lên CV. Vui lòng thử lại.",
       analyzeSuccess: (score: number) => `Hoàn tất phân tích ATS — Điểm của bạn: ${score}/100`,
       analyzeError: "Phân tích CV gặp sự cố. Vui lòng thử lại.",
+      generateCvSuccess: (name: string) => `Đã tạo CV chuẩn ATS "${name}" (PDF + DOCX)!`,
+      generateCvError: "Không thể tạo CV từ hồ sơ. Vui lòng thử lại.",
     },
   },
   en: {
-    pageTitle: "AI Resume Analyzer",
-    pageSubtitle: "Measure your ATS Score (0–100), extract skills, and get bilingual VI/EN CV optimization tips in under 10 seconds.",
+    pageTitle: "AI Resume Studio & ATS Analyzer",
+    pageSubtitle:
+      "Generate a 100%-factual ATS-ready CV (A4 PDF + Word DOCX) directly from your Profile or upload an existing CV for bilingual VI/EN ATS scoring in under 10 seconds.",
+    tabs: {
+      analyze: "Upload & Analyze CV",
+      generate: "Generate ATS CV from Profile",
+    },
+    generator: {
+      cardTitle: "Generate ATS-Compliant CV from Your Profile",
+      cardSubtitle:
+        "100% anchored to your real Profile records (Identity, Experience, Education, Skills, Certifications) — strictly zero fabricated employers, dates, skills, or KPIs.",
+      factsTitle: "Verified Profile Facts Included",
+      editProfileLink: "Edit Profile →",
+      expCount: (n: number) => `${n} experience`,
+      eduCount: (n: number) => `${n} education`,
+      skillCount: (n: number) => `${n} skills`,
+      certCount: (n: number) => `${n} certifications`,
+      emptySectionsNote:
+        "Any section with 0 records is cleanly omitted — AI never invents placeholder content.",
+      insufficientProfile:
+        "Your profile currently has no Experience, Education, Skills, or Bio yet. Please update your Profile first so we can build a 100% factual CV.",
+      outputLangLabel: "CV Output Language (100% Single-Language)",
+      outputLangHelper: "Applied strictly across all headings, copy, A4 PDF, and Word (.docx) files.",
+      avatarToggleLabel: "Include profile avatar in CV",
+      avatarToggleHint:
+        "Recommended OFF for strict international ATS parsing (US/EU); optional for local Vietnam applications.",
+      generateCta: "Generate ATS CV (PDF + DOCX)",
+      stepperTitle: "Grounding profile facts & exporting ATS PDF + DOCX...",
+      steps: [
+        "Step 1: Loading verified records from Profile (Experience, Education, Skills, Certifications)",
+        "Step 2: Polishing ATS action verbs & anchoring dates/skills strictly to DB",
+        "Step 3: Running Zero-Hallucination check (8 ATS criteria) & rendering PDF + DOCX",
+      ],
+      groundingBadge: (count: number) => `Verified ${count} real profile facts · Zero Hallucination`,
+      filteredSkillsNote: (skills: string[]) =>
+        `Anti-hallucination guard filtered out skills not in your profile: ${skills.join(", ")}`,
+      sanitizedNumbersNote: (nums: string[]) =>
+        `Anti-hallucination guard sanitized unverified metrics: ${nums.join(", ")}`,
+      downloadPdf: "Download PDF (A4)",
+      downloadDocx: "Download Word (.docx)",
+      scoreNow: "Score ATS Now",
+      checklistTitle: "8 ATS Compliance & Anti-Hallucination Checks",
+      previewTitle: "Single-Column ATS CV Live Preview",
+      headings: {
+        summary: "PROFESSIONAL SUMMARY",
+        skills: "CORE SKILLS",
+        experience: "WORK EXPERIENCE",
+        education: "EDUCATION",
+        certifications: "CERTIFICATIONS",
+        present: "Present",
+      },
+    },
     uploadCardTitle: "Upload Resume for ATS Analysis",
     targetRoleLabel: "Target Role (optional)",
-    targetRolePlaceholder: "e.g. Cloud Security Engineer, Senior Data Analyst...",
+    targetRolePlaceholder: "e.g. Cloud Security Engineer, Marketing Manager, Financial Analyst...",
     analyzeCta: "Analyze CV with AI",
     stepperTitle: "AI Gateway is evaluating your resume for ATS...",
     steps: [
@@ -107,6 +209,8 @@ export const resumeDict = {
       uploadError: "Unable to upload resume. Please try again.",
       analyzeSuccess: (score: number) => `ATS analysis complete — Your score: ${score}/100`,
       analyzeError: "Resume analysis failed. Please try again.",
+      generateCvSuccess: (name: string) => `Generated ATS CV "${name}" (PDF + DOCX)!`,
+      generateCvError: "Unable to generate CV from profile. Please try again.",
     },
   },
 } as const;

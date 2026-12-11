@@ -1,16 +1,31 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, File, Request, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.exceptions import build_success_envelope
 from app.core.security import AuthenticatedUser, get_current_user
+from app.core.storage import R2StorageClient
 from app.modules.auth.service import AuthService
 from app.modules.profile.schemas import ProfileUpdateRequest
 from app.modules.profile.service import ProfileService
+from app.modules.profile.taxonomy import get_taxonomy_tree_payload
 
 router = APIRouter(prefix="/users", tags=["User Profile"])
+
+
+def get_storage_client() -> R2StorageClient:
+    return R2StorageClient()
+
+
+@router.get("/career-taxonomy")
+async def get_career_taxonomy(request: Request) -> dict[str, object]:
+    """Return the canonical 3-level bilingual (VI/EN) career industry taxonomy tree."""
+    return build_success_envelope(
+        {"groups": get_taxonomy_tree_payload()},
+        request.state.request_id,
+    )
 
 
 @router.get("/profile")
@@ -40,5 +55,44 @@ async def update_profile(
         payload,
         ip_address=ip_address,
         user_agent=user_agent,
+    )
+    return build_success_envelope(profile.model_dump(mode="json"), request.state.request_id)
+
+
+@router.post("/profile/avatar")
+async def upload_profile_avatar(
+    request: Request,
+    file: Annotated[UploadFile, File(...)],
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    storage: Annotated[R2StorageClient, Depends(get_storage_client)],
+) -> dict[str, object]:
+    user = await AuthService.get_user_by_supabase_uid(db, current_user.user_id)
+    file_bytes = await file.read()
+    profile = await ProfileService.upload_avatar(
+        db,
+        user,
+        file_bytes,
+        storage_client=storage,
+        ip_address=request.client.host if request.client else None,
+        user_agent=request.headers.get("user-agent"),
+    )
+    return build_success_envelope(profile.model_dump(mode="json"), request.state.request_id)
+
+
+@router.delete("/profile/avatar")
+async def delete_profile_avatar(
+    request: Request,
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    storage: Annotated[R2StorageClient, Depends(get_storage_client)],
+) -> dict[str, object]:
+    user = await AuthService.get_user_by_supabase_uid(db, current_user.user_id)
+    profile = await ProfileService.delete_avatar(
+        db,
+        user,
+        storage_client=storage,
+        ip_address=request.client.host if request.client else None,
+        user_agent=request.headers.get("user-agent"),
     )
     return build_success_envelope(profile.model_dump(mode="json"), request.state.request_id)

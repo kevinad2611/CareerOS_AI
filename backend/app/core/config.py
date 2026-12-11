@@ -63,6 +63,7 @@ class Settings(BaseSettings):
 
     # Subscription & Payments
     free_monthly_ai_quota: int = 5
+    ai_quota_enforced: bool = True
     premium_price_vnd: int = 99000
     vnpay_tmn_code: str = ""
     vnpay_hash_secret: str = ""
@@ -82,6 +83,11 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def is_ai_quota_bypassed(self) -> bool:
+        """Disable AI quota enforcement ONLY in development when AI_QUOTA_ENFORCED=false."""
+        return self.app_env == "development" and not self.ai_quota_enforced
 
 
 @lru_cache

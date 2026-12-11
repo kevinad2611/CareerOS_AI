@@ -3,10 +3,12 @@ import type { Locale } from "@/lib/i18n";
 import {
   resumeAnalysisSchema,
   resumeDetailResponseSchema,
+  resumeGenerateFromProfileSchema,
   resumeListResponseSchema,
   resumeUploadResponseSchema,
   type ResumeAnalysis,
   type ResumeDetail,
+  type ResumeGenerateFromProfileResponse,
   type ResumeListItem,
   type ResumeUploadResponse,
 } from "./schemas";
@@ -31,6 +33,23 @@ export async function analyzeResumeRequest(input: {
     method: "POST",
     body: input,
     schema: resumeAnalysisSchema,
+  });
+  return res.data;
+}
+
+export async function generateResumeFromProfileRequest(input: {
+  target_role?: string;
+  language: Locale;
+  include_avatar: boolean;
+}): Promise<ResumeGenerateFromProfileResponse> {
+  const res = await apiRequest("/resume/generate-from-profile", {
+    method: "POST",
+    body: {
+      target_role: input.target_role?.trim() ? input.target_role.trim() : undefined,
+      language: input.language,
+      include_avatar: input.include_avatar,
+    },
+    schema: resumeGenerateFromProfileSchema,
   });
   return res.data;
 }

@@ -28,6 +28,7 @@ from app.modules.career.schemas import (
     SkillGapResponse,
 )
 from app.modules.profile.service import ProfileService
+from app.modules.profile.taxonomy import format_taxonomy_path
 
 
 class CareerService:
@@ -47,6 +48,7 @@ class CareerService:
         user_class: str,
         target_role: str,
         current_skills: list[str],
+        industry_group_code: str | None = None,
     ) -> list[dict[str, Any]]:
         try:
             found = await self._benchmark_store.search_role_benchmarks(
@@ -59,7 +61,14 @@ class CareerService:
         except Exception:
             pass
 
-        matched = [b for b in ROLE_BENCHMARKS if b["user_class"] == user_class]
+        if industry_group_code:
+            by_group = [
+                b for b in ROLE_BENCHMARKS if b.get("industry_group_code") == industry_group_code
+            ]
+            if by_group:
+                return by_group[:3]
+
+        matched = [b for b in ROLE_BENCHMARKS if b.get("user_class") == user_class]
         return matched or ROLE_BENCHMARKS[:2]
 
     async def generate_roadmap(
@@ -73,19 +82,40 @@ class CareerService:
     ) -> CareerRoadmapResponse:
         profile = await ProfileService.get_full_profile(db, user)
         current_skills = [s.name for s in profile.skills]
+        eff_group = payload.industry_group_code or profile.industry_group_code
+        eff_sector = payload.industry_sector_code or (
+            profile.industry_sector_code if not payload.industry_group_code else None
+        )
+        eff_spec = payload.specialization_code or (
+            profile.specialization_code if not payload.industry_group_code else None
+        )
         benchmarks = await self._fetch_benchmarks(
             user_class=user.user_class,
             target_role=payload.target_role,
             current_skills=current_skills,
+            industry_group_code=eff_group,
+        )
+
+        taxonomy_path = format_taxonomy_path(
+            eff_group,
+            eff_sector,
+            eff_spec,
+            language=payload.language,
         )
 
         prompt_spec = PromptSpec(
             role=(
-                "Staff Technical Career Coach specializing in IT Support, OT Engineer, "
-                "Data Analyst, Software/System Engineer, and IT Manager career transitions."
+                "Principal Career Strategist and Industry Coach specializing in structured "
+                "12-month career transitions across Technology & Data, Business/Marketing/"
+                "Supply Chain, Engineering/Manufacturing/Construction, and Healthcare/Education/"
+                "Services."
             ),
             context={
                 "user_class": user.user_class,
+                "career_taxonomy_path": taxonomy_path,
+                "industry_group_code": eff_group,
+                "industry_sector_code": eff_sector,
+                "specialization_code": eff_spec,
                 "current_role": payload.current_role,
                 "target_role": payload.target_role,
                 "output_language": payload.language.value,
@@ -175,16 +205,38 @@ class CareerService:
                 + [s.name for s in profile.skills]
             )
         )
+        eff_group = payload.industry_group_code or profile.industry_group_code
+        eff_sector = payload.industry_sector_code or (
+            profile.industry_sector_code if not payload.industry_group_code else None
+        )
+        eff_spec = payload.specialization_code or (
+            profile.specialization_code if not payload.industry_group_code else None
+        )
         benchmarks = await self._fetch_benchmarks(
             user_class=user.user_class,
             target_role=payload.target_role,
             current_skills=merged_skills,
+            industry_group_code=eff_group,
+        )
+
+        taxonomy_path = format_taxonomy_path(
+            eff_group,
+            eff_sector,
+            eff_spec,
+            language=payload.language,
         )
 
         prompt_spec = PromptSpec(
-            role="Principal Technical Competency Architect performing Skill Gap Analysis.",
+            role=(
+                "Principal Competency Architect performing role-specific Skill Gap Analysis "
+                "calibrated to the candidate's 3-level career industry taxonomy."
+            ),
             context={
                 "user_class": user.user_class,
+                "career_taxonomy_path": taxonomy_path,
+                "industry_group_code": eff_group,
+                "industry_sector_code": eff_sector,
+                "specialization_code": eff_spec,
                 "current_role": payload.current_role,
                 "target_role": payload.target_role,
                 "output_language": payload.language.value,

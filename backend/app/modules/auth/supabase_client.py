@@ -53,12 +53,25 @@ class SupabaseAuthClient:
         password: str,
         full_name: str,
         user_class: str,
+        industry_group_code: str | None = None,
+        industry_sector_code: str | None = None,
+        specialization_code: str | None = None,
     ) -> SupabaseSignupResult:
         base_url, headers = self._ensure_configured()
+        user_metadata: dict[str, str] = {
+            "full_name": full_name,
+            "user_class": user_class,
+        }
+        if industry_group_code:
+            user_metadata["industry_group_code"] = industry_group_code
+        if industry_sector_code:
+            user_metadata["industry_sector_code"] = industry_sector_code
+        if specialization_code:
+            user_metadata["specialization_code"] = specialization_code
         payload = {
             "email": email,
             "password": password,
-            "data": {"full_name": full_name, "user_class": user_class},
+            "data": user_metadata,
         }
         async with httpx.AsyncClient(timeout=self._timeout) as client:
             resp = await client.post(f"{base_url}/signup", headers=headers, json=payload)

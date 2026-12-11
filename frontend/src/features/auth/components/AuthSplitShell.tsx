@@ -59,7 +59,9 @@ export function AuthSplitShell({ pageKey, children }: AuthSplitShellProps) {
       </aside>
 
       <main className="flex flex-col items-center justify-center px-4 py-10 sm:px-6 lg:col-span-7">
-        <div className="mb-6 flex w-full max-w-[420px] items-center justify-between">
+        <div
+          className={`mb-6 flex w-full items-center justify-between ${pageKey === "register" ? "max-w-[460px]" : "max-w-[420px]"}`}
+        >
           <Link href="/" className="inline-flex items-center gap-2 text-base font-bold text-foreground lg:invisible">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-white">
               <Sparkles className="h-4 w-4" />
@@ -69,7 +71,9 @@ export function AuthSplitShell({ pageKey, children }: AuthSplitShellProps) {
           <LanguageSwitcher />
         </div>
 
-        <div className="w-full max-w-[420px] rounded-xl border border-border bg-surface p-6 shadow-sm sm:p-8">
+        <div
+          className={`w-full rounded-xl border border-border bg-surface p-6 shadow-sm sm:p-8 ${pageKey === "register" ? "max-w-[460px]" : "max-w-[420px]"}`}
+        >
           <div className="mb-6 space-y-1.5">
             <h1 className="text-2xl font-bold tracking-tight text-foreground">{meta.title}</h1>
             <p className="text-sm text-text-secondary">{meta.subtitle}</p>

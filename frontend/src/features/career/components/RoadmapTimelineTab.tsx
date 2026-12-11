@@ -9,12 +9,14 @@ import type { CareerRoadmap } from "../schemas";
 
 interface RoadmapTimelineTabProps {
   roadmap: CareerRoadmap;
+  taxonomyBreadcrumb?: string | null;
   isToggling: boolean;
   onToggleMilestone: (index: number, completed: boolean) => void;
 }
 
 export function RoadmapTimelineTab({
   roadmap,
+  taxonomyBreadcrumb,
   isToggling,
   onToggleMilestone,
 }: RoadmapTimelineTabProps) {
@@ -41,7 +43,12 @@ export function RoadmapTimelineTab({
               <p className="text-sm font-semibold text-foreground">
                 {roadmap.current_role} → {roadmap.target_role}
               </p>
-              <p className="text-xs text-text-secondary">
+              {taxonomyBreadcrumb ? (
+                <Badge variant="outline" className="mt-1 text-[11px]">
+                  {taxonomyBreadcrumb}
+                </Badge>
+              ) : null}
+              <p className="mt-1 text-xs text-text-secondary">
                 {isVi
                   ? `${totalCount} hành động cụ thể trong 12 tháng · Model: ${roadmap.model_used}`
                   : `${totalCount} concrete actions across 12 months · Model: ${roadmap.model_used}`}

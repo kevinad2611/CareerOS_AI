@@ -13,7 +13,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CareerTaxonomySelector } from "@/features/profile/components/CareerTaxonomySelector";
 import { useUserProfileQuery } from "@/features/profile/hooks/use-profile";
+import { getTaxonomyBreadcrumb } from "@/features/profile/taxonomy";
 import { useSubscriptionStatusQuery } from "@/features/subscription/hooks/use-subscription";
 import { ApiClientError } from "@/lib/api-client";
 import { getCareerDict, getCommonDict, useI18n, type Locale } from "@/lib/i18n";
@@ -24,20 +26,13 @@ import {
   useLatestCareerQuery,
   useToggleMilestoneMutation,
 } from "../hooks/use-career";
+import { getPresetRoles, getPresetsForGroup } from "../presets";
 import { careerInputFormSchema } from "../schemas";
 import { CertificationsTab } from "./CertificationsTab";
 import { RoadmapTimelineTab } from "./RoadmapTimelineTab";
 import { SkillGapTab } from "./SkillGapTab";
 
 type CareerTab = "roadmap" | "skill-gap" | "certifications";
-
-const ROLE_PRESETS = [
-  { current: "IT Support", target: "Cloud Security Engineer" },
-  { current: "OT Engineer", target: "OT/ICS Security Architect" },
-  { current: "Data Analyst", target: "Senior Analytics Engineer" },
-  { current: "Software Engineer", target: "Staff Platform Engineer" },
-  { current: "Tech Lead", target: "IT / Engineering Manager" },
-] as const;
 
 export function CareerCoachWorkspace() {
   const { locale, isVi } = useI18n();
@@ -53,6 +48,10 @@ export function CareerCoachWorkspace() {
 
   const [currentRole, setCurrentRole] = useState("");
   const [targetRole, setTargetRole] = useState("");
+  const [groupCode, setGroupCode] = useState<string | null>(null);
+  const [sectorCode, setSectorCode] = useState<string | null>(null);
+  const [specCode, setSpecCode] = useState<string | null>(null);
+  const [taxonomyHydrated, setTaxonomyHydrated] = useState(false);
   const [outputLanguage, setOutputLanguage] = useState<Locale>(locale);
   const [activeTab, setActiveTab] = useState<CareerTab>("roadmap");
   const [formError, setFormError] = useState<string | null>(null);
@@ -63,17 +62,27 @@ export function CareerCoachWorkspace() {
   }, [locale]);
 
   useEffect(() => {
-    if (profileQuery.data && !currentRole && !targetRole) {
-      setCurrentRole(profileQuery.data.current_role ?? "");
-      setTargetRole(profileQuery.data.target_role ?? "");
+    const profile = profileQuery.data;
+    if (!profile) return;
+    if (!currentRole && !targetRole) {
+      setCurrentRole(profile.current_role ?? "");
+      setTargetRole(profile.target_role ?? "");
     }
-  }, [profileQuery.data, currentRole, targetRole]);
+    if (!taxonomyHydrated) {
+      setGroupCode(profile.industry_group_code ?? null);
+      setSectorCode(profile.industry_sector_code ?? null);
+      setSpecCode(profile.specialization_code ?? null);
+      setTaxonomyHydrated(true);
+    }
+  }, [profileQuery.data, currentRole, targetRole, taxonomyHydrated]);
 
   const isGenerating = roadmapMutation.isPending || skillGapMutation.isPending;
   const roadmap = careerQuery.data?.latest_roadmap ?? null;
   const skillGap = careerQuery.data?.latest_skill_gap ?? null;
   const mergedCerts =
     roadmap?.certification_suggestions ?? skillGap?.certification_suggestions ?? [];
+  const visiblePresets = getPresetsForGroup(groupCode);
+  const activeTaxonomyBreadcrumb = getTaxonomyBreadcrumb(groupCode, sectorCode, specCode, locale);
 
   async function handleGenerate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -87,15 +96,23 @@ export function CareerCoachWorkspace() {
       return;
     }
 
+    const taxonomyPayload = {
+      industry_group_code: groupCode,
+      industry_sector_code: sectorCode,
+      specialization_code: specCode,
+    };
+
     try {
       const createdRoadmap = await roadmapMutation.mutateAsync({
         ...parsed.data,
         language: outputLanguage,
+        ...taxonomyPayload,
       });
       await skillGapMutation.mutateAsync({
         ...parsed.data,
         roadmap_id: createdRoadmap.roadmap_id,
         language: outputLanguage,
+        ...taxonomyPayload,
       });
     } catch (error) {
       if (error instanceof ApiClientError && error.status === 402) {
@@ -119,6 +136,17 @@ export function CareerCoachWorkspace() {
           {formError ? <Alert variant="error">{formError}</Alert> : null}
 
           <form onSubmit={handleGenerate} className="space-y-4">
+            <CareerTaxonomySelector
+              groupCode={groupCode}
+              sectorCode={sectorCode}
+              specCode={specCode}
+              onChange={(patch) => {
+                setGroupCode(patch.industry_group_code);
+                setSectorCode(patch.industry_sector_code);
+                setSpecCode(patch.specialization_code);
+              }}
+            />
+
             <div className="grid gap-3 lg:grid-cols-12">
               <div className="space-y-1.5 lg:col-span-5">
                 <Label htmlFor="career-current-role">{t.currentRoleLabel}</Label>
@@ -166,20 +194,28 @@ export function CareerCoachWorkspace() {
           </form>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-text-muted">{isVi ? "Gợi ý nhanh:" : "Quick presets:"}</span>
-            {ROLE_PRESETS.map((preset) => (
-              <button
-                key={preset.target}
-                type="button"
-                onClick={() => {
-                  setCurrentRole(preset.current);
-                  setTargetRole(preset.target);
-                }}
-                className="rounded-full border border-border bg-surface-muted/60 px-3 py-1 text-xs text-text-secondary hover:border-primary hover:text-primary"
-              >
-                {preset.current} → {preset.target}
-              </button>
-            ))}
+            <span className="text-xs text-text-muted">
+              {isVi ? "Gợi ý theo nhóm ngành:" : "Industry presets:"}
+            </span>
+            {visiblePresets.map((preset) => {
+              const roles = getPresetRoles(preset, locale);
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => {
+                    setCurrentRole(roles.current);
+                    setTargetRole(roles.target);
+                    setGroupCode(preset.groupCode);
+                    setSectorCode(preset.sectorCode);
+                    setSpecCode(preset.specCode);
+                  }}
+                  className="rounded-full border border-border bg-surface-muted/60 px-3 py-1 text-xs text-text-secondary hover:border-primary hover:text-primary"
+                >
+                  {roles.current} → {roles.target}
+                </button>
+              );
+            })}
           </div>
         </CardContent>
       </Card>
@@ -225,6 +261,7 @@ export function CareerCoachWorkspace() {
           {activeTab === "roadmap" && roadmap ? (
             <RoadmapTimelineTab
               roadmap={roadmap}
+              taxonomyBreadcrumb={activeTaxonomyBreadcrumb}
               isToggling={toggleMutation.isPending}
               onToggleMilestone={(index, completed) =>
                 toggleMutation.mutate({ roadmap_id: roadmap.roadmap_id, index, completed })
@@ -232,7 +269,9 @@ export function CareerCoachWorkspace() {
             />
           ) : null}
 
-          {activeTab === "skill-gap" && skillGap ? <SkillGapTab skillGap={skillGap} /> : null}
+          {activeTab === "skill-gap" && skillGap ? (
+            <SkillGapTab skillGap={skillGap} taxonomyBreadcrumb={activeTaxonomyBreadcrumb} />
+          ) : null}
           {activeTab === "certifications" ? (
             <CertificationsTab certifications={mergedCerts} />
           ) : null}

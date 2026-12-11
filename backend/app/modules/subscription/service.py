@@ -98,8 +98,11 @@ class SubscriptionService:
         used = await count_monthly_ai_usage(db, user_id, billing_month)
 
         is_premium = subscription.plan == "premium" and subscription.status == "active"
-        limit = None if is_premium else (
-            subscription.ai_quota_limit or settings.free_monthly_ai_quota
+        is_unlimited = is_premium or settings.is_ai_quota_bypassed
+        limit = (
+            None
+            if is_unlimited
+            else (subscription.ai_quota_limit or settings.free_monthly_ai_quota)
         )
         remaining = None if limit is None else max(0, limit - used)
 

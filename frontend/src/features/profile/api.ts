@@ -23,3 +23,22 @@ export async function updateUserProfile(
   });
   return res.data;
 }
+
+export async function uploadUserAvatar(file: File): Promise<ProfileResponse> {
+  const formData = new FormData();
+  formData.append("file", file);
+  const res = await apiRequest("/users/profile/avatar", {
+    method: "POST",
+    body: formData,
+    schema: profileResponseSchema,
+  });
+  return res.data;
+}
+
+export async function deleteUserAvatar(): Promise<ProfileResponse> {
+  const res = await apiRequest("/users/profile/avatar", {
+    method: "DELETE",
+    schema: profileResponseSchema,
+  });
+  return res.data;
+}

@@ -91,6 +91,9 @@ export const profileFormSchema = z.object({
   bio: z.string().max(3000).nullable().optional(),
   linkedin_url: optionalUrlSchema,
   github_url: optionalUrlSchema,
+  industry_group_code: z.string().max(64).nullable().optional(),
+  industry_sector_code: z.string().max(64).nullable().optional(),
+  specialization_code: z.string().max(64).nullable().optional(),
   experiences: z.array(experienceItemSchema),
   educations: z.array(educationItemSchema),
   skills: z.array(skillItemSchema),
@@ -98,6 +101,7 @@ export const profileFormSchema = z.object({
 });
 
 export const profileResponseSchema = profileFormSchema.extend({
+  avatar_url: z.string().nullable().optional(),
   completeness_score: z.number().int().min(0).max(100),
 });
 

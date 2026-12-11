@@ -2,11 +2,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { fetchPublicPortfolioBySlug } from "@/features/portfolio/api";
 import { PublicPortfolioView } from "@/features/portfolio/components/PublicPortfolioView";
-import { normalizeLocale } from "@/lib/i18n";
 
 interface PublicPortfolioPageProps {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ lang?: string }>;
 }
 
 export async function generateMetadata({
@@ -23,26 +21,13 @@ export async function generateMetadata({
   };
 }
 
-export default async function PublicPortfolioPage({
-  params,
-  searchParams,
-}: PublicPortfolioPageProps) {
+export default async function PublicPortfolioPage({ params }: PublicPortfolioPageProps) {
   const { slug } = await params;
-  const query = await searchParams;
   const portfolio = await fetchPublicPortfolioBySlug(slug);
 
   if (!portfolio) {
     notFound();
   }
 
-  const initialLanguage = query.lang
-    ? normalizeLocale(query.lang)
-    : (portfolio.content.language ?? "vi");
-
-  return (
-    <PublicPortfolioView
-      portfolio={portfolio}
-      initialLanguage={initialLanguage}
-    />
-  );
+  return <PublicPortfolioView portfolio={portfolio} />;
 }

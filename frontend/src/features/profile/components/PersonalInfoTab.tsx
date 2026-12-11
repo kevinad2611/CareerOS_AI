@@ -2,10 +2,10 @@
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { USER_CLASS_OPTIONS } from "@/features/auth/schemas";
 import { getProfileDict, useI18n } from "@/lib/i18n";
-import type { UserClass } from "@/types/api";
 import type { ProfileFormData } from "../schemas";
+import { deriveLegacyUserClass } from "../taxonomy";
+import { CareerTaxonomySelector } from "./CareerTaxonomySelector";
 
 interface PersonalInfoTabProps {
   data: ProfileFormData;
@@ -18,7 +18,7 @@ export function PersonalInfoTab({ data, onChange }: PersonalInfoTabProps) {
 
   return (
     <div className="grid gap-5 md:grid-cols-2">
-      <div className="space-y-1.5">
+      <div className="space-y-1.5 md:col-span-2">
         <Label htmlFor="prof-fullname">{t.fullName} *</Label>
         <Input
           id="prof-fullname"
@@ -28,21 +28,21 @@ export function PersonalInfoTab({ data, onChange }: PersonalInfoTabProps) {
         />
       </div>
 
-      <div className="space-y-1.5">
-        <Label htmlFor="prof-class">{t.userClass} *</Label>
-        <select
-          id="prof-class"
-          value={data.user_class}
-          onChange={(e) => onChange({ user_class: e.target.value as UserClass })}
-          className="flex h-10 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-        >
-          {USER_CLASS_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
-      </div>
+      <CareerTaxonomySelector
+        groupCode={data.industry_group_code}
+        sectorCode={data.industry_sector_code}
+        specCode={data.specialization_code}
+        onChange={(patch) =>
+          onChange({
+            ...patch,
+            user_class: deriveLegacyUserClass(
+              patch.industry_group_code,
+              patch.industry_sector_code,
+              patch.specialization_code,
+            ),
+          })
+        }
+      />
 
       <div className="space-y-1.5 md:col-span-2">
         <Label htmlFor="prof-title">{t.title}</Label>

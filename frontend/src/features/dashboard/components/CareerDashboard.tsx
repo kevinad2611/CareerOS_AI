@@ -3,12 +3,15 @@
 import { CheckCircle2, Circle, ExternalLink, Globe, Sparkles, Upload } from "lucide-react";
 import Link from "next/link";
 import { QuotaBanner } from "@/components/shared/QuotaBanner";
+import { UserAvatar } from "@/components/shared/UserAvatar";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLatestCareerQuery } from "@/features/career/hooks/use-career";
 import { usePortfoliosQuery } from "@/features/portfolio/hooks/use-portfolio";
 import { useUserProfileQuery } from "@/features/profile/hooks/use-profile";
+import { getTaxonomyBreadcrumb } from "@/features/profile/taxonomy";
 import { useResumesQuery } from "@/features/resume/hooks/use-resume";
 import { useSubscriptionStatusQuery } from "@/features/subscription/hooks/use-subscription";
 import { getDashboardDict, useI18n } from "@/lib/i18n";
@@ -36,7 +39,16 @@ export function CareerDashboard() {
     resumes?.some((item) => typeof item.latest_ats_score === "number"),
   );
   const hasCareerPlan = Boolean(career?.latest_roadmap || career?.latest_skill_gap);
-  const publishedPortfolio = portfolios?.find((p) => p.is_published) ?? null;
+  const publishedPortfolio =
+    portfolios?.find((p) => p.is_published && (p.language ?? p.content.language) === locale) ??
+    portfolios?.find((p) => p.is_published) ??
+    null;
+  const taxonomyBreadcrumb = getTaxonomyBreadcrumb(
+    profile?.industry_group_code,
+    profile?.industry_sector_code,
+    profile?.specialization_code,
+    locale,
+  );
 
   const isKpiLoading =
     profileQuery.isLoading ||
@@ -55,15 +67,30 @@ export function CareerDashboard() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          {profileQuery.isLoading ? (
-            <Skeleton className="h-8 w-56" />
-          ) : (
-            <h1 className="text-2xl font-bold tracking-tight text-foreground lg:text-3xl">
-              {t.greeting(profile?.full_name)}
-            </h1>
-          )}
-          <p className="mt-1 text-sm text-text-secondary">{t.subtitle}</p>
+        <div className="flex items-center gap-3.5">
+          <Link href="/profile" className="shrink-0" title={profile?.full_name ?? "Profile"}>
+            <UserAvatar
+              src={profile?.avatar_url}
+              name={profile?.full_name}
+              size="lg"
+              className="ring-2 ring-primary/15 transition-opacity hover:opacity-90"
+            />
+          </Link>
+          <div>
+            {profileQuery.isLoading ? (
+              <Skeleton className="h-8 w-56" />
+            ) : (
+              <h1 className="text-2xl font-bold tracking-tight text-foreground lg:text-3xl">
+                {t.greeting(profile?.full_name)}
+              </h1>
+            )}
+            <p className="mt-1 text-sm text-text-secondary">{t.subtitle}</p>
+            {taxonomyBreadcrumb ? (
+              <Badge variant="outline" className="mt-1.5 text-[11px]">
+                {taxonomyBreadcrumb}
+              </Badge>
+            ) : null}
+          </div>
         </div>
         <Button asChild>
           <Link href="/resume">

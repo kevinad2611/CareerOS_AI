@@ -2,7 +2,9 @@ import re
 import uuid
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from app.modules.profile.taxonomy import derive_legacy_user_class, validate_taxonomy_codes
 
 _EMAIL_REGEX = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
 
@@ -40,7 +42,10 @@ class RegisterRequest(BaseModel):
     email: str = Field(..., max_length=255)
     password: str = Field(..., min_length=8, max_length=128)
     full_name: str = Field(..., min_length=2, max_length=150)
-    user_class: UserClass
+    user_class: UserClass | None = None
+    industry_group_code: str | None = Field(default=None, max_length=64)
+    industry_sector_code: str | None = Field(default=None, max_length=64)
+    specialization_code: str | None = Field(default=None, max_length=64)
 
     @field_validator("email")
     @classmethod
@@ -60,12 +65,31 @@ class RegisterRequest(BaseModel):
             raise ValueError("Full name must be at least 2 characters.")
         return cleaned
 
+    @model_validator(mode="after")
+    def check_taxonomy_and_user_class(self) -> "RegisterRequest":
+        group_code, sector_code, spec_code = validate_taxonomy_codes(
+            self.industry_group_code,
+            self.industry_sector_code,
+            self.specialization_code,
+        )
+        self.industry_group_code = group_code
+        self.industry_sector_code = sector_code
+        self.specialization_code = spec_code
+        if self.user_class is None:
+            self.user_class = UserClass(
+                derive_legacy_user_class(group_code, sector_code, spec_code)
+            )
+        return self
+
 
 class RegisterResponse(BaseModel):
     user_id: uuid.UUID
     email: str
     email_verified: bool
     message: str
+    industry_group_code: str | None = None
+    industry_sector_code: str | None = None
+    specialization_code: str | None = None
 
 
 class LoginRequest(BaseModel):
@@ -86,6 +110,9 @@ class AuthUserSummary(BaseModel):
     full_name: str
     user_class: UserClass
     plan: str
+    industry_group_code: str | None = None
+    industry_sector_code: str | None = None
+    specialization_code: str | None = None
 
 
 class LoginResponse(BaseModel):

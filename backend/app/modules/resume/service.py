@@ -1,3 +1,5 @@
+import re
+import unicodedata
 import uuid
 from datetime import UTC, datetime
 
@@ -12,17 +14,72 @@ from app.modules.ai_gateway.schemas import AIFeature, PromptSpec
 from app.modules.ai_gateway.service import AIGatewayService
 from app.modules.audit.service import AuditService
 from app.modules.auth.models import User
+from app.modules.profile.service import ProfileService
+from app.modules.profile.taxonomy import format_taxonomy_path
+from app.modules.resume.cv_builder import (
+    apply_language_repairs,
+    build_ats_checklist,
+    build_grounded_cv_document,
+    build_plain_ats_text_and_sections,
+    find_mixed_language_leaks,
+    render_ats_cv_docx,
+    render_ats_cv_pdf,
+)
 from app.modules.resume.models import Resume, ResumeAnalysis
 from app.modules.resume.parser import validate_and_parse_resume
 from app.modules.resume.schemas import (
     ATSAnalysisLLMOutput,
+    GeneratedCVLLMOutput,
+    LanguageRepairLLMOutput,
     RecommendationItem,
     ResumeAnalysisResponse,
     ResumeDetailResponse,
+    ResumeGenerateFromProfileResponse,
     ResumeListItem,
     ResumeUploadResponse,
     ScoreBreakdown,
 )
+
+
+def _slugify_filename(name: str) -> str:
+    ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode("ascii")
+    slug = re.sub(r"[^a-zA-Z0-9]+", "_", ascii_name).strip("_")
+    return slug[:40] or "Candidate"
+
+
+def _build_strict_cv_language_rules(language: OutputLanguage) -> list[str]:
+    if language == OutputLanguage.EN:
+        return [
+            build_language_constraint(
+                language,
+                domain=(
+                    "CV text (headline, localized_location, professional_summary, "
+                    "skill_groups categories, experiences, educations, certifications)"
+                ),
+            ),
+            (
+                "STRICT ZERO MIXED-LANGUAGE RULE (ENGLISH): Translate EVERY Vietnamese title, "
+                "location (e.g. 'Tp. Hồ Chí Minh' -> 'Ho Chi Minh City, Vietnam'), company legal "
+                "form ('Công ty TNHH' -> 'Co., Ltd.'), job description bullet, degree, and "
+                "certification into crisp, natural ATS English. NEVER leave Vietnamese words or "
+                "diacritics in any output field."
+            ),
+        ]
+    return [
+        build_language_constraint(
+            language,
+            domain=(
+                "CV text (headline, localized_location, professional_summary, "
+                "skill_groups categories, experiences, educations, certifications)"
+            ),
+        ),
+        (
+            "STRICT ZERO MIXED-LANGUAGE RULE (VIETNAMESE): Write 100% of headline, summary, "
+            "skill group names, job titles, bullet points, educations, and certifications in "
+            "natural, professional Vietnamese (keep only standard international technical terms, "
+            "tool names, and certification acronyms such as AWS, SQL, Microsoft 365, ITIL, PMP)."
+        ),
+    ]
 
 
 class ResumeService:
@@ -201,13 +258,23 @@ class ResumeService:
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             )
 
+        group_code, sector_code, spec_code = await ProfileService.get_user_taxonomy(db, user.id)
+        taxonomy_path = format_taxonomy_path(
+            group_code,
+            sector_code,
+            spec_code,
+            language=language,
+        )
+
         prompt_spec = PromptSpec(
             role=(
-                "Principal Technical Recruiter and ATS Optimization Specialist for "
-                "IT Support, OT Engineer, Data Analyst, Software/System Engineer, and IT Manager."
+                "Principal Talent Acquisition Partner and ATS Optimization Specialist across all "
+                "industries (Technology & Data; Business, Marketing & Supply Chain; Engineering, "
+                "Manufacturing & Construction; Healthcare, Education & Services)."
             ),
             context={
                 "user_class": user.user_class,
+                "career_taxonomy_path": taxonomy_path,
                 "target_role": target_role or "Best-fit next role for this candidate",
                 "output_language": language.value,
                 "detected_sections": resume.parsed_sections,
@@ -276,6 +343,304 @@ class ResumeService:
         await db.commit()
 
         return self._map_analysis_row(analysis, latency_ms=gateway_res.latency_ms)
+
+    async def generate_from_profile(
+        self,
+        db: AsyncSession,
+        user: User,
+        *,
+        target_role: str | None = None,
+        language: OutputLanguage = OutputLanguage.VI,
+        include_avatar: bool = False,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+    ) -> ResumeGenerateFromProfileResponse:
+        profile = await ProfileService.get_full_profile(db, user)
+
+        has_career_facts = bool(
+            profile.experiences
+            or profile.educations
+            or profile.skills
+            or (profile.bio and profile.bio.strip())
+        )
+        if not has_career_facts:
+            raise AppException(
+                code="PROFILE_DATA_INSUFFICIENT",
+                message=(
+                    "Please add at least your bio, skills, experience, or education in "
+                    "User Profile before generating an ATS CV. CareerOS AI never fabricates data."
+                ),
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            )
+
+        taxonomy_path = format_taxonomy_path(
+            profile.industry_group_code,
+            profile.industry_sector_code,
+            profile.specialization_code,
+            language=language,
+        )
+        effective_target = (
+            (target_role or "").strip()
+            or (profile.target_role or "").strip()
+            or (profile.title or "").strip()
+            or (profile.current_role or "").strip()
+            or "Professional"
+        )
+
+        indexed_skills = [
+            {"source_index": idx, "name": s.name} for idx, s in enumerate(profile.skills)
+        ]
+        indexed_experiences = [
+            {
+                "source_index": idx,
+                "position": exp.position,
+                "company": exp.company,
+                "start_date": str(exp.start_date),
+                "end_date": str(exp.end_date) if exp.end_date else None,
+                "is_current": exp.is_current,
+                "description": exp.description,
+            }
+            for idx, exp in enumerate(profile.experiences)
+        ]
+        indexed_educations = [
+            {
+                "source_index": idx,
+                "institution": edu.institution,
+                "degree": edu.degree,
+                "field_of_study": edu.field_of_study,
+                "start_year": edu.start_year,
+                "end_year": edu.end_year,
+            }
+            for idx, edu in enumerate(profile.educations)
+        ]
+        indexed_certifications = [
+            {
+                "source_index": idx,
+                "name": cert.name,
+                "issuer": cert.issuer,
+                "issue_date": str(cert.issue_date) if cert.issue_date else None,
+            }
+            for idx, cert in enumerate(profile.certifications)
+        ]
+
+        prompt_spec = PromptSpec(
+            role=(
+                "Certified Professional Resume Writer (CPRW) and Strict ATS Compliance Specialist "
+                "across all industries."
+            ),
+            context={
+                "output_language": language.value,
+                "career_taxonomy_path": taxonomy_path,
+                "target_role": effective_target,
+                "full_name": profile.full_name,
+                "title": profile.title,
+                "current_role": profile.current_role,
+                "location": profile.location,
+                "bio": profile.bio,
+                "skills": indexed_skills,
+                "experiences": indexed_experiences,
+                "educations": indexed_educations,
+                "certifications": indexed_certifications,
+            },
+            task=(
+                "Transform ONLY the candidate's real profile data in CONTEXT into a strict "
+                "ATS-compliant resume JSON: concise target-aligned headline, localized_location "
+                "(null if CONTEXT.location is empty), 2-4 sentence professional_summary, "
+                "skill_groups grouping ONLY CONTEXT.skills (each item referencing exact "
+                "source_index with localized_name translated strictly into output_language), "
+                "experiences (referencing each exact source_index with action-verb bullets "
+                "rewritten strictly from description), educations (referencing each exact "
+                "source_index), and certifications (referencing each exact source_index)."
+            ),
+            constraints=[
+                (
+                    "ABSOLUTE ZERO-HALLUCINATION RULE: NEVER invent employers, job titles, "
+                    "projects, degrees, certifications, skills, percentages, revenue numbers, "
+                    "headcounts, or metrics that do not exist in CONTEXT."
+                ),
+                (
+                    "For skill_groups, emit ONLY source_index values from CONTEXT.skills and "
+                    "translate every Vietnamese skill name into natural English when "
+                    "output_language='en' (e.g. 'Đám mây & Định danh' -> 'Cloud & Identity', "
+                    "'Phân tích dữ liệu' -> 'Data Analytics', 'Hệ thống Sản xuất OT' -> "
+                    "'OT Manufacturing Systems') or natural Vietnamese when output_language='vi' "
+                    "(preserving only standard product/tool acronyms like Microsoft 365, SQL, AWS)."
+                ),
+                (
+                    "For experiences, educations, and certifications, emit ONLY source_index "
+                    "values present in CONTEXT and preserve every factual record without "
+                    "fabricating new entries."
+                ),
+                (
+                    "If CONTEXT.experiences, CONTEXT.educations, CONTEXT.certifications, or "
+                    "CONTEXT.skills is empty, return an empty list for that field."
+                ),
+                "Start each experience bullet with a strong action verb in concise ATS style.",
+                *_build_strict_cv_language_rules(language),
+            ],
+            output_schema=GeneratedCVLLMOutput.model_json_schema(),
+            validation=[
+                (
+                    "professional_summary must be 2-4 crisp ATS sentences grounded strictly "
+                    "in CONTEXT."
+                ),
+                "Every source_index must exist in CONTEXT; never add fabricated records.",
+                (
+                    "Every skill item must reference a valid source_index from CONTEXT.skills "
+                    "and have localized_name strictly in output_language."
+                ),
+                (
+                    "All output text must strictly match output_language with zero "
+                    "mixed-language text."
+                ),
+            ],
+        )
+
+        gateway_res = await self._ai_gateway.execute(
+            db,
+            user_id=user.id,
+            feature=AIFeature.CV_REWRITE,
+            prompt_spec=prompt_spec,
+            response_schema=GeneratedCVLLMOutput,
+        )
+
+        doc, grounding, checklist = build_grounded_cv_document(
+            profile=profile,
+            email=user.email,
+            llm_output=gateway_res.data,
+            language=language,
+            taxonomy_path=taxonomy_path,
+        )
+
+        # Zero Mixed-Language Repair Gate: auto-translate any residual mixed-language fields
+        leaks = find_mixed_language_leaks(doc, language)
+        if leaks:
+            translations: dict[str, str] = {}
+            try:
+                repair_spec = PromptSpec(
+                    role="Bilingual ATS Resume Translator ensuring 100% single-language purity.",
+                    context={"target_language": language.value, "fields_to_translate": leaks},
+                    task=(
+                        "Translate every value in fields_to_translate strictly into "
+                        "target_language while preserving exact factual meaning and standard "
+                        "technical product names/acronyms. Return JSON mapping each exact key "
+                        "to its translated string."
+                    ),
+                    constraints=[
+                        "Never add new facts, numbers, employers, or skills.",
+                        *_build_strict_cv_language_rules(language),
+                    ],
+                    output_schema=LanguageRepairLLMOutput.model_json_schema(),
+                    validation=[
+                        "Every key from fields_to_translate must appear in translations.",
+                        "Every translated value must strictly match target_language.",
+                    ],
+                )
+                repair_res = await self._ai_gateway.execute(
+                    db,
+                    user_id=user.id,
+                    feature=AIFeature.CV_REWRITE,
+                    prompt_spec=repair_spec,
+                    response_schema=LanguageRepairLLMOutput,
+                )
+                translations = repair_res.data.translations
+            except Exception:
+                translations = {}
+
+            doc, repaired_keys = apply_language_repairs(doc, translations, language)
+            remaining_leaks = find_mixed_language_leaks(doc, language)
+            grounding = grounding.model_copy(
+                update={
+                    "language_purity_passed": len(remaining_leaks) == 0,
+                    "repaired_mixed_language_fields": repaired_keys,
+                }
+            )
+            checklist = build_ats_checklist(
+                verified_facts_count=grounding.verified_facts_count,
+                language=language,
+                language_purity_passed=grounding.language_purity_passed,
+            )
+
+        avatar_bytes: bytes | None = None
+        if include_avatar and profile.avatar_url:
+            avatar_key = await ProfileService.get_avatar_object_key(db, user.id)
+            if isinstance(avatar_key, str) and avatar_key:
+                avatar_bytes = self._storage.download_bytes(avatar_key)
+
+        pdf_bytes = render_ats_cv_pdf(doc, language=language, avatar_bytes=avatar_bytes)
+        docx_bytes = render_ats_cv_docx(doc, language=language, avatar_bytes=avatar_bytes)
+        plain_text, sections = build_plain_ats_text_and_sections(doc, language)
+
+        resume_id = uuid.uuid4()
+        base_name = f"CV_ATS_{_slugify_filename(profile.full_name)}_{language.value.upper()}"
+        pdf_file_name = f"{base_name}.pdf"
+        pdf_key = f"resumes/{user.id}/{resume_id}.pdf"
+        docx_key = f"resumes/{user.id}/{resume_id}.docx"
+
+        pdf_url = self._storage.upload_bytes(
+            object_key=pdf_key,
+            data=pdf_bytes,
+            content_type="application/pdf",
+        )
+        docx_url = self._storage.upload_bytes(
+            object_key=docx_key,
+            data=docx_bytes,
+            content_type=(
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            ),
+        )
+
+        now = datetime.now(UTC)
+        resume = Resume(
+            id=resume_id,
+            user_id=user.id,
+            file_name=pdf_file_name[:255],
+            file_url=pdf_url,
+            r2_object_key=pdf_key,
+            mime_type="application/pdf",
+            file_size_bytes=len(pdf_bytes),
+            parsed_text=plain_text,
+            parsed_sections=sections,
+            parse_status="parsed",
+            created_at=now,
+            updated_at=now,
+        )
+        db.add(resume)
+        await db.flush()
+
+        await AuditService.log_event(
+            db,
+            action="resume.generated_from_profile",
+            resource_type="resume",
+            user_id=user.id,
+            resource_id=resume.id,
+            ip_address=ip_address,
+            user_agent=user_agent,
+            metadata={
+                "language": language.value,
+                "include_avatar": include_avatar,
+                "verified_facts_count": grounding.verified_facts_count,
+                "filtered_unverified_skills": len(grounding.filtered_unverified_skills),
+                "unverified_numbers_detected": len(grounding.unverified_numbers_detected),
+                "model_used": gateway_res.model,
+            },
+        )
+        await db.commit()
+
+        return ResumeGenerateFromProfileResponse(
+            resume_id=resume.id,
+            file_name=pdf_file_name,
+            pdf_url=pdf_url,
+            docx_url=docx_url,
+            language=language,
+            include_avatar=include_avatar,
+            cv_document=doc,
+            ats_checklist=checklist,
+            grounding_report=grounding,
+            model_used=gateway_res.model,
+            latency_ms=gateway_res.latency_ms,
+            created_at=now,
+        )
 
     @staticmethod
     def _map_analysis_row(

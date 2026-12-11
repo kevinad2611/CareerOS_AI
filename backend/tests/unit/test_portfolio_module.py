@@ -38,10 +38,72 @@ def _make_jwt(subject: str) -> str:
     )
 
 
-def _sample_portfolio_content() -> dict[str, object]:
+def _sample_portfolio_content(language: str = "en") -> dict[str, object]:
+    if language == "vi":
+        return {
+            "hero_title": "Kỹ sư Hệ thống & An ninh Đám mây",
+            "hero_subtitle": "Vận hành hạ tầng Linux & AWS doanh nghiệp với độ sẵn sàng 99,95%.",
+            "localized_location": "TP. Hồ Chí Minh, Việt Nam",
+            "about": (
+                "Kỹ sư thực chiến với hơn 5 năm vận hành hạ tầng doanh nghiệp, "
+                "tự động hóa bảo mật IAM và chuẩn hóa hệ thống giám sát tập trung."
+            ),
+            "core_skills": ["Linux", "AWS IAM", "Terraform", "Docker", "Python"],
+            "highlights": [
+                {"metric": "99,95%", "label": "Độ ổn định hạ tầng vận hành"},
+                {"metric": "300+", "label": "Thiết bị đầu cuối quản trị"},
+            ],
+            "projects": [
+                {
+                    "name": "Chuẩn hóa IAM Zero-Trust với Terraform",
+                    "role": "Kỹ sư phụ trách",
+                    "summary": "Tự động hóa phân quyền AWS IAM đa tài khoản và kiểm soát tuân thủ.",
+                    "impact": "Giảm 70% thời gian cấp quyền thủ công.",
+                    "technologies": ["Terraform", "AWS IAM", "GitHub Actions"],
+                },
+                {
+                    "name": "Hệ thống Giám sát Nhật ký Tập trung Linux",
+                    "role": "Kỹ sư Hệ thống",
+                    "summary": "Xây dựng luồng thu thập log và cảnh báo cho 120 máy chủ Linux.",
+                    "impact": "Giảm thời gian xử lý sự cố từ 45 phút xuống 8 phút.",
+                    "technologies": ["Linux", "Prometheus", "Grafana"],
+                },
+            ],
+            "experiences": [
+                {
+                    "position": "Chuyên viên Hạ tầng & Bảo mật",
+                    "company": "Công ty TNHH ABC Việt Nam",
+                    "start_date": "2021-01-01",
+                    "end_date": None,
+                    "is_current": True,
+                    "description": (
+                        "Quản trị hệ thống máy chủ, bảo mật mạng và tự động hóa triển khai."
+                    ),
+                }
+            ],
+            "educations": [
+                {
+                    "degree": "Kỹ sư Công nghệ thông tin",
+                    "field_of_study": "Mạng máy tính & Truyền thông",
+                    "institution": "Đại học Bách khoa TP.HCM",
+                    "start_year": 2016,
+                    "end_year": 2020,
+                }
+            ],
+            "certifications": [
+                {
+                    "name": "AWS Certified Solutions Architect",
+                    "issuer": "Amazon Web Services",
+                    "issue_date": "2024-05-01",
+                }
+            ],
+            "call_to_action": "Sẵn sàng trao đổi các cơ hội về Hạ tầng Đám mây và An ninh mạng.",
+            "language": "vi",
+        }
     return {
         "hero_title": "Systems & Cloud Security Engineer",
         "hero_subtitle": "Hardening enterprise Linux & AWS infrastructure at 99.95% SLA.",
+        "localized_location": "Ho Chi Minh City, Vietnam",
         "about": (
             "Hands-on engineer with 5+ years operating enterprise infrastructure, "
             "automating IAM least-privilege guardrails, and modernizing observability."
@@ -67,7 +129,34 @@ def _sample_portfolio_content() -> dict[str, object]:
                 "technologies": ["Linux", "Prometheus", "Grafana"],
             },
         ],
+        "experiences": [
+            {
+                "position": "Infrastructure & Security Specialist",
+                "company": "ABC Vietnam Co., Ltd.",
+                "start_date": "2021-01-01",
+                "end_date": None,
+                "is_current": True,
+                "description": "Managed enterprise servers, network security, and automation.",
+            }
+        ],
+        "educations": [
+            {
+                "degree": "Bachelor of Engineering in Information Technology",
+                "field_of_study": "Computer Networks",
+                "institution": "Ho Chi Minh City University of Technology",
+                "start_year": 2016,
+                "end_year": 2020,
+            }
+        ],
+        "certifications": [
+            {
+                "name": "AWS Certified Solutions Architect",
+                "issuer": "Amazon Web Services",
+                "issue_date": "2024-05-01",
+            }
+        ],
         "call_to_action": "Open to Cloud Security & Platform Engineering roles.",
+        "language": "en",
     }
 
 
@@ -78,7 +167,7 @@ def _sample_profile() -> ProfileResponse:
         user_class=UserClass.ENGINEER,
         current_role="IT Support",
         target_role="Cloud Security Engineer",
-        location="Ho Chi Minh City",
+        location="Tp. Hồ Chí Minh",
         skills=[SkillItem(name="Linux", proficiency=SkillProficiency.ADVANCED)],
         completeness_score=85,
     )
@@ -86,6 +175,9 @@ def _sample_profile() -> ProfileResponse:
 
 class FakeClaudeProvider(BaseAIProvider):
     provider_name = AIProviderName.ANTHROPIC
+
+    def __init__(self, language: str = "en") -> None:
+        self._language = language
 
     async def generate_json(
         self,
@@ -98,7 +190,7 @@ class FakeClaudeProvider(BaseAIProvider):
         return ProviderCallResult(
             provider=AIProviderName.ANTHROPIC,
             model=model,
-            raw_text=json.dumps(_sample_portfolio_content()),
+            raw_text=json.dumps(_sample_portfolio_content(self._language)),
             prompt_tokens=450,
             completion_tokens=650,
             latency_ms=1400,
@@ -117,21 +209,36 @@ def reset_overrides():
 
 
 def test_fr020_and_fr021_pdf_and_qr_bytes_are_valid() -> None:
-    content = PortfolioContentLLMOutput.model_validate(_sample_portfolio_content())
+    import io
+
+    from PIL import Image
+
+    avatar_buf = io.BytesIO()
+    Image.new("RGB", (256, 256), color=(37, 99, 235)).save(avatar_buf, format="PNG")
+    avatar_bytes = avatar_buf.getvalue()
+
     for lang in (OutputLanguage.VI, OutputLanguage.EN):
+        content = PortfolioContentLLMOutput.model_validate(_sample_portfolio_content(lang.value))
         pdf_bytes = generate_portfolio_pdf(
             full_name="Nguyễn Văn A",
             template="engineer",
             content=content,
-            portfolio_url="https://careeros.ai/p/nguyen-van-a",
-            experiences=[],
-            certifications=[],
+            portfolio_url=f"https://careeros.ai/p/nguyen-van-a-{lang.value}",
+            experiences=content.experiences,
+            educations=content.educations,
+            certifications=content.certifications,
             language=lang,
+            avatar_bytes=avatar_bytes,
+            taxonomy_path=(
+                "Technology & Data / IT"
+                if lang == OutputLanguage.EN
+                else "Công nghệ & Dữ liệu / CNTT"
+            ),
         )
         assert pdf_bytes.startswith(b"%PDF-")
-        assert len(pdf_bytes) > 500
+        assert len(pdf_bytes) > 800
 
-    qr_bytes = generate_qr_code_png("https://careeros.ai/p/nguyen-van-a")
+    qr_bytes = generate_qr_code_png("https://careeros.ai/p/nguyen-van-a-vi")
     assert qr_bytes.startswith(b"\x89PNG\r\n\x1a\n")
     assert len(qr_bytes) > 200
 
@@ -153,17 +260,18 @@ async def test_fr019_generate_all_4_templates_returns_urls(
     )
 
     mock_db = MagicMock()
-    mock_db.scalar = AsyncMock(side_effect=[user, None])
+    # 1: get_user_by_supabase_uid, 2: existing_for_lang, 3: existing_by_slug
+    mock_db.scalar = AsyncMock(side_effect=[user, None, None])
     mock_db.add = MagicMock()
     mock_db.flush = AsyncMock()
     mock_db.commit = AsyncMock()
 
     mock_storage = MagicMock()
     mock_storage.upload_bytes.side_effect = [
-        "https://cdn.careeros.ai/portfolios/p1/portfolio.pdf",
-        "https://cdn.careeros.ai/portfolios/p1/qr.png",
+        "https://cdn.careeros.ai/portfolios/p1/portfolio-en.pdf",
+        "https://cdn.careeros.ai/portfolios/p1/qr-en.png",
     ]
-    claude = FakeClaudeProvider()
+    claude = FakeClaudeProvider("en")
     gateway = AIGatewayService(
         providers={
             AIProviderName.OPENAI: claude,
@@ -189,7 +297,7 @@ async def test_fr019_generate_all_4_templates_returns_urls(
             headers={"Authorization": f"Bearer {token}"},
             json={
                 "template": template,
-                "slug": f"nguyen-van-a-{template.replace('_', '-')}",
+                "slug": f"nguyen-van-a-{template.replace('_', '-')}-en",
                 "language": "en",
             },
         )
@@ -197,14 +305,18 @@ async def test_fr019_generate_all_4_templates_returns_urls(
     assert resp.status_code == 201
     data = resp.json()["data"]
     assert data["template"] == template
+    assert data["language"] == "en"
     assert data["content"]["language"] == "en"
+    assert data["content"]["localized_location"] == "Ho Chi Minh City, Vietnam"
+    assert len(data["content"]["experiences"]) == 1
+    assert len(data["content"]["educations"]) == 1
     assert "/p/nguyen-van-a-" in data["portfolio_url"]
     assert data["pdf_url"].endswith(".pdf")
     assert data["qr_url"].endswith(".png")
     assert mock_storage.upload_bytes.call_count == 2
 
 
-async def test_fr019_slug_conflict_returns_409_and_public_endpoint_serves_without_jwt(
+async def test_fr019_separate_vi_and_en_slug_collision_and_public_alternate_links(
     client: AsyncClient,
 ) -> None:
     other_user_id = uuid.uuid4()
@@ -214,27 +326,29 @@ async def test_fr019_slug_conflict_returns_409_and_public_endpoint_serves_withou
         id=current_user_id,
         supabase_uid=supabase_uid,
         email="me@careeros.ai",
-        full_name="Me",
+        full_name="Nguyễn Văn A",
         user_class="engineer",
         is_active=True,
     )
-    existing_portfolio = Portfolio(
+    own_vi_portfolio = Portfolio(
         id=uuid.uuid4(),
-        user_id=other_user_id,
+        user_id=current_user_id,
+        language="vi",
         template="engineer",
-        slug="taken-slug",
-        portfolio_url="https://careeros.ai/p/taken-slug",
-        pdf_url="https://cdn.careeros.ai/p.pdf",
-        qr_url="https://cdn.careeros.ai/q.png",
-        content=_sample_portfolio_content(),
+        slug="nguyen-van-a-vi",
+        portfolio_url="https://careeros.ai/p/nguyen-van-a-vi",
+        pdf_url="https://cdn.careeros.ai/p-vi.pdf",
+        qr_url="https://cdn.careeros.ai/q-vi.png",
+        content=_sample_portfolio_content("vi"),
         is_published=True,
         model_used="claude",
         created_at=datetime.now(UTC),
         updated_at=datetime.now(UTC),
     )
 
+    # Attempting to reuse own VI slug for EN version returns 409
     mock_db = MagicMock()
-    mock_db.scalar = AsyncMock(side_effect=[current_user, existing_portfolio])
+    mock_db.scalar = AsyncMock(side_effect=[current_user, None, own_vi_portfolio])
     app.dependency_overrides[get_db] = lambda: mock_db
     app.dependency_overrides[get_portfolio_service] = lambda: PortfolioService(
         storage_client=MagicMock()
@@ -244,12 +358,12 @@ async def test_fr019_slug_conflict_returns_409_and_public_endpoint_serves_withou
     conflict_resp = await client.post(
         "/api/v1/portfolio/generate",
         headers={"Authorization": f"Bearer {token}"},
-        json={"template": "engineer", "slug": "taken-slug"},
+        json={"template": "engineer", "slug": "nguyen-van-a-vi", "language": "en"},
     )
     assert conflict_resp.status_code == 409
     assert conflict_resp.json()["error"]["code"] == "SLUG_ALREADY_TAKEN"
 
-    # Public endpoint works without Authorization header
+    # Public endpoint serves without JWT and returns alternate_slugs linking VI & EN
     owner_user = User(
         id=other_user_id,
         email="owner@careeros.ai",
@@ -257,14 +371,52 @@ async def test_fr019_slug_conflict_returns_409_and_public_endpoint_serves_withou
         user_class="engineer",
         is_active=True,
     )
+    en_portfolio = Portfolio(
+        id=uuid.uuid4(),
+        user_id=other_user_id,
+        language="en",
+        template="engineer",
+        slug="nguyen-van-a-en",
+        portfolio_url="https://careeros.ai/p/nguyen-van-a-en",
+        pdf_url="https://cdn.careeros.ai/p-en.pdf",
+        qr_url="https://cdn.careeros.ai/q-en.png",
+        content=_sample_portfolio_content("en"),
+        is_published=True,
+        model_used="claude",
+        created_at=datetime.now(UTC),
+        updated_at=datetime.now(UTC),
+    )
+    vi_sibling = Portfolio(
+        id=uuid.uuid4(),
+        user_id=other_user_id,
+        language="vi",
+        template="manager",
+        slug="nguyen-van-a-vi",
+        portfolio_url="https://careeros.ai/p/nguyen-van-a-vi",
+        pdf_url="https://cdn.careeros.ai/p-vi.pdf",
+        qr_url="https://cdn.careeros.ai/q-vi.png",
+        content=_sample_portfolio_content("vi"),
+        is_published=True,
+        model_used="claude",
+        created_at=datetime.now(UTC),
+        updated_at=datetime.now(UTC),
+    )
+
     public_db = MagicMock()
-    public_db.scalar = AsyncMock(side_effect=[existing_portfolio, owner_user])
+    public_db.scalar = AsyncMock(side_effect=[en_portfolio, owner_user])
+    scalars_mock = MagicMock()
+    scalars_mock.all.return_value = [en_portfolio, vi_sibling]
+    public_db.scalars = AsyncMock(return_value=scalars_mock)
     app.dependency_overrides[get_db] = lambda: public_db
 
     with patch(
         "app.modules.portfolio.service.ProfileService.get_full_profile",
         new=AsyncMock(return_value=_sample_profile()),
     ):
-        public_resp = await client.get("/api/v1/portfolio/public/taken-slug")
+        public_resp = await client.get("/api/v1/portfolio/public/nguyen-van-a-en")
     assert public_resp.status_code == 200
-    assert public_resp.json()["data"]["slug"] == "taken-slug"
+    body = public_resp.json()["data"]
+    assert body["slug"] == "nguyen-van-a-en"
+    assert body["language"] == "en"
+    assert body["location"] == "Ho Chi Minh City, Vietnam"
+    assert body["alternate_slugs"] == {"en": "nguyen-van-a-en", "vi": "nguyen-van-a-vi"}

@@ -275,3 +275,48 @@ async def test_gateway_single_gemini_key_serves_as_tertiary_fallback(
     assert result.fallback_used is True
     assert result.provider == AIProviderName.GOOGLE
     assert result.data.ats_score == 81
+
+
+async def test_gemini_provider_retries_fallback_model_on_transient_503(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.core.config import get_settings
+    from app.modules.ai_gateway.providers.gemini import GeminiProvider
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "gemini_api_key", "test-gemini-key")
+
+    provider = GeminiProvider()
+    called_models: list[str] = []
+
+    async def fake_call_model(
+        *,
+        api_key: str,
+        model: str,
+        system_prompt: str,
+        user_prompt: str,
+        timeout_seconds: float,
+    ) -> ProviderCallResult:
+        called_models.append(model)
+        if len(called_models) == 1:
+            raise AIProviderError(AIProviderName.GOOGLE, "HTTP_503", "Service overloaded")
+        return ProviderCallResult(
+            provider=AIProviderName.GOOGLE,
+            model=model,
+            raw_text='{"ats_score": 88, "summary": "Recovered via secondary Gemini model."}',
+            prompt_tokens=100,
+            completion_tokens=50,
+            latency_ms=820,
+        )
+
+    monkeypatch.setattr(provider, "_call_model", fake_call_model)
+    result = await provider.generate_json(
+        model="gemini-3.5-flash-lite",
+        system_prompt="sys",
+        user_prompt="usr",
+        timeout_seconds=10.0,
+    )
+    assert len(called_models) == 2
+    assert called_models[0] == "gemini-3.5-flash-lite"
+    assert called_models[1] == "gemini-flash-lite-latest"
+    assert result.model == "gemini-flash-lite-latest"

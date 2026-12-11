@@ -2,9 +2,10 @@ import uuid
 from datetime import datetime
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.core.i18n import OutputLanguage
+from app.modules.profile.taxonomy import validate_taxonomy_codes
 
 
 class GapPriority(StrEnum):
@@ -76,6 +77,21 @@ class CareerRoadmapRequest(BaseModel):
     target_role: str = Field(..., min_length=2, max_length=120)
     resume_id: uuid.UUID | None = None
     language: OutputLanguage = OutputLanguage.VI
+    industry_group_code: str | None = Field(default=None, max_length=64)
+    industry_sector_code: str | None = Field(default=None, max_length=64)
+    specialization_code: str | None = Field(default=None, max_length=64)
+
+    @model_validator(mode="after")
+    def check_taxonomy(self) -> "CareerRoadmapRequest":
+        g, s, sp = validate_taxonomy_codes(
+            self.industry_group_code,
+            self.industry_sector_code,
+            self.specialization_code,
+        )
+        self.industry_group_code = g
+        self.industry_sector_code = s
+        self.specialization_code = sp
+        return self
 
 
 class CareerRoadmapResponse(BaseModel):
@@ -104,6 +120,21 @@ class SkillGapRequest(BaseModel):
     current_skills: list[str] = Field(default_factory=list, max_length=60)
     roadmap_id: uuid.UUID | None = None
     language: OutputLanguage = OutputLanguage.VI
+    industry_group_code: str | None = Field(default=None, max_length=64)
+    industry_sector_code: str | None = Field(default=None, max_length=64)
+    specialization_code: str | None = Field(default=None, max_length=64)
+
+    @model_validator(mode="after")
+    def check_taxonomy(self) -> "SkillGapRequest":
+        g, s, sp = validate_taxonomy_codes(
+            self.industry_group_code,
+            self.industry_sector_code,
+            self.specialization_code,
+        )
+        self.industry_group_code = g
+        self.industry_sector_code = s
+        self.specialization_code = sp
+        return self
 
 
 class SkillGapResponse(BaseModel):

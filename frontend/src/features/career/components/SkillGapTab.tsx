@@ -8,6 +8,7 @@ import type { SkillGapAnalysis } from "../schemas";
 
 interface SkillGapTabProps {
   skillGap: SkillGapAnalysis;
+  taxonomyBreadcrumb?: string | null;
 }
 
 const PRIORITY_VARIANT: Record<"high" | "medium" | "low", "error" | "warning" | "outline"> = {
@@ -16,7 +17,7 @@ const PRIORITY_VARIANT: Record<"high" | "medium" | "low", "error" | "warning" | 
   low: "outline",
 };
 
-export function SkillGapTab({ skillGap }: SkillGapTabProps) {
+export function SkillGapTab({ skillGap, taxonomyBreadcrumb }: SkillGapTabProps) {
   const { locale, isVi } = useI18n();
   const t = getCareerDict(locale).skillGapTab;
 
@@ -29,7 +30,12 @@ export function SkillGapTab({ skillGap }: SkillGapTabProps) {
               <p className="text-sm font-semibold text-foreground">
                 {t.readinessTitle} · {skillGap.target_role}
               </p>
-              <p className="text-xs text-text-secondary">
+              {taxonomyBreadcrumb ? (
+                <Badge variant="outline" className="mt-1 text-[11px]">
+                  {taxonomyBreadcrumb}
+                </Badge>
+              ) : null}
+              <p className="mt-1 text-xs text-text-secondary">
                 AI ({skillGap.model_used}) · Qdrant + BGE-M3 Benchmarks
               </p>
             </div>

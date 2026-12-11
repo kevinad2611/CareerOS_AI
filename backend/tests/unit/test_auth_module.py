@@ -83,6 +83,57 @@ async def test_fr001_register_creates_user_profile_and_free_subscription(
     mock_db.commit.assert_awaited_once()
 
 
+async def test_fr001_register_with_3_level_taxonomy_derives_user_class(
+    client: AsyncClient,
+) -> None:
+    supabase_uid = str(uuid.uuid4())
+    mock_supabase = MagicMock()
+    mock_supabase.signup = AsyncMock(
+        return_value=SupabaseSignupResult(
+            supabase_uid=supabase_uid,
+            email="marketer@careeros.ai",
+            email_verified=False,
+        )
+    )
+    mock_db = _mock_db([None, None, None])
+    app.dependency_overrides[get_db] = lambda: mock_db
+    app.dependency_overrides[get_auth_service] = lambda: AuthService(supabase_client=mock_supabase)
+
+    resp = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "marketer@careeros.ai",
+            "password": "StrongPassword1",
+            "full_name": "Nguyen Minh Anh",
+            "industry_group_code": "business-marketing-supply-chain",
+            "industry_sector_code": "marketing-digital-media",
+            "specialization_code": "digital-marketing",
+        },
+    )
+    assert resp.status_code == 201
+    data = resp.json()["data"]
+    assert data["industry_group_code"] == "business-marketing-supply-chain"
+    assert data["industry_sector_code"] == "marketing-digital-media"
+    assert data["specialization_code"] == "digital-marketing"
+    mock_supabase.signup.assert_awaited_once()
+    call_kwargs = mock_supabase.signup.call_args.kwargs
+    assert call_kwargs["user_class"] == "it_manager"
+    assert call_kwargs["specialization_code"] == "digital-marketing"
+
+    # Mismatched hierarchy rejected with 422
+    bad_resp = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "bad@careeros.ai",
+            "password": "StrongPassword1",
+            "full_name": "Mismatch User",
+            "industry_group_code": "tech-data",
+            "industry_sector_code": "marketing-digital-media",
+        },
+    )
+    assert bad_resp.status_code == 422
+
+
 async def test_fr001_register_rejects_duplicate_email_409(client: AsyncClient) -> None:
     existing = User(
         id=uuid.uuid4(),

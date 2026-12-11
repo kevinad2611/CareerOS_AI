@@ -9,7 +9,10 @@ from app.core.exceptions import build_success_envelope
 from app.core.rate_limit import rate_limit_dependency
 from app.core.security import AuthenticatedUser, get_current_user
 from app.modules.auth.service import AuthService
-from app.modules.resume.schemas import ResumeAnalyzeRequest
+from app.modules.resume.schemas import (
+    ResumeAnalyzeRequest,
+    ResumeGenerateFromProfileRequest,
+)
 from app.modules.resume.service import ResumeService
 from app.modules.subscription.quota import require_ai_quota
 
@@ -57,6 +60,31 @@ async def analyze_resume(
         resume_id=payload.resume_id,
         target_role=payload.target_role,
         language=payload.language,
+        ip_address=request.client.host if request.client else None,
+        user_agent=request.headers.get("user-agent"),
+    )
+    return build_success_envelope(result.model_dump(mode="json"), request.state.request_id)
+
+
+@router.post(
+    "/generate-from-profile",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(ai_resume_rate_limit), Depends(require_ai_quota)],
+)
+async def generate_resume_from_profile(
+    payload: ResumeGenerateFromProfileRequest,
+    request: Request,
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    service: Annotated[ResumeService, Depends(get_resume_service)],
+) -> dict[str, object]:
+    user = await AuthService.get_user_by_supabase_uid(db, current_user.user_id)
+    result = await service.generate_from_profile(
+        db,
+        user,
+        target_role=payload.target_role,
+        language=payload.language,
+        include_avatar=payload.include_avatar,
         ip_address=request.client.host if request.client else None,
         user_agent=request.headers.get("user-agent"),
     )

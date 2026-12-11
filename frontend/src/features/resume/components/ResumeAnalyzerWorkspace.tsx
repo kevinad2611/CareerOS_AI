@@ -1,21 +1,26 @@
 "use client";
 
-import { FileText, Sparkles } from "lucide-react";
+import { FileCheck2, FileText, Sparkles, Upload } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AiProgressStepper } from "@/components/shared/AiProgressStepper";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { OutputLanguageSelector } from "@/components/shared/OutputLanguageSelector";
 import { QuotaBanner } from "@/components/shared/QuotaBanner";
 import { UpgradePaywallModal } from "@/components/shared/UpgradePaywallModal";
+import { UserAvatar } from "@/components/shared/UserAvatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useUserProfileQuery } from "@/features/profile/hooks/use-profile";
+import { getTaxonomyBreadcrumb } from "@/features/profile/taxonomy";
 import { useSubscriptionStatusQuery } from "@/features/subscription/hooks/use-subscription";
 import { ApiClientError } from "@/lib/api-client";
 import { getCommonDict, getResumeDict, useI18n, type Locale } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import {
   useAnalyzeResumeMutation,
   useResumeDetailQuery,
@@ -24,6 +29,7 @@ import {
 } from "../hooks/use-resume";
 import type { ResumeAnalysis } from "../schemas";
 import { AnalysisResultsGrid } from "./AnalysisResultsGrid";
+import { ProfileCvGeneratorPanel } from "./ProfileCvGeneratorPanel";
 import { ResumeUploadDropzone } from "./ResumeUploadDropzone";
 
 export function ResumeAnalyzerWorkspace() {
@@ -32,11 +38,13 @@ export function ResumeAnalyzerWorkspace() {
   const outLang = getCommonDict(locale).outputLanguage;
   const dateLocale = locale === "vi" ? "vi-VN" : "en-US";
 
+  const profileQuery = useUserProfileQuery();
   const resumesQuery = useResumesQuery();
   const subQuery = useSubscriptionStatusQuery();
   const uploadMutation = useUploadResumeMutation();
   const analyzeMutation = useAnalyzeResumeMutation();
 
+  const [activeTab, setActiveTab] = useState<"analyze" | "generate">("analyze");
   const [selectedResumeId, setSelectedResumeId] = useState<string | null>(null);
   const [targetRole, setTargetRole] = useState("");
   const [outputLanguage, setOutputLanguage] = useState<Locale>(locale);
@@ -49,6 +57,12 @@ export function ResumeAnalyzerWorkspace() {
 
   const detailQuery = useResumeDetailQuery(selectedResumeId);
   const displayedAnalysis = activeAnalysis ?? detailQuery.data?.latest_analysis ?? null;
+  const taxonomyBreadcrumb = getTaxonomyBreadcrumb(
+    profileQuery.data?.industry_group_code,
+    profileQuery.data?.industry_sector_code,
+    profileQuery.data?.specialization_code,
+    locale,
+  );
 
   async function handleFileSelected(file: File) {
     try {
@@ -60,12 +74,12 @@ export function ResumeAnalyzerWorkspace() {
     }
   }
 
-  async function handleAnalyze(resumeId: string) {
+  async function handleAnalyze(resumeId: string, langOverride?: Locale) {
     try {
       const result = await analyzeMutation.mutateAsync({
         resume_id: resumeId,
         target_role: targetRole.trim() || undefined,
-        language: outputLanguage,
+        language: langOverride ?? outputLanguage,
       });
       setActiveAnalysis(result);
     } catch (error) {
@@ -73,6 +87,13 @@ export function ResumeAnalyzerWorkspace() {
         setPaywallOpen(true);
       }
     }
+  }
+
+  function handleScoreGeneratedCv(resumeId: string, lang: Locale) {
+    setSelectedResumeId(resumeId);
+    setOutputLanguage(lang);
+    setActiveTab("analyze");
+    void handleAnalyze(resumeId, lang);
   }
 
   return (
@@ -85,9 +106,72 @@ export function ResumeAnalyzerWorkspace() {
         />
       ) : null}
 
+      <div className="grid gap-3 sm:grid-cols-2" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "analyze"}
+          onClick={() => setActiveTab("analyze")}
+          className={cn(
+            "flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold transition-all",
+            activeTab === "analyze"
+              ? "border-primary bg-primary text-white shadow-sm"
+              : "border-border bg-surface text-text-secondary hover:border-primary/40 hover:text-foreground",
+          )}
+        >
+          <Upload className="h-4 w-4" />
+          {t.tabs.analyze}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "generate"}
+          onClick={() => setActiveTab("generate")}
+          className={cn(
+            "flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold transition-all",
+            activeTab === "generate"
+              ? "border-primary bg-primary text-white shadow-sm"
+              : "border-border bg-surface text-text-secondary hover:border-primary/40 hover:text-foreground",
+          )}
+        >
+          <FileCheck2 className="h-4 w-4" />
+          {t.tabs.generate}
+        </button>
+      </div>
+
+      {activeTab === "generate" ? (
+        <ProfileCvGeneratorPanel
+          profile={profileQuery.data}
+          isProfileLoading={profileQuery.isLoading}
+          isScoring={analyzeMutation.isPending}
+          onScoreGeneratedCv={handleScoreGeneratedCv}
+          onQuotaExceeded={() => setPaywallOpen(true)}
+        />
+      ) : (
+        <>
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <CardTitle className="text-base">{t.uploadCardTitle}</CardTitle>
+          {profileQuery.data ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {taxonomyBreadcrumb ? (
+                <Badge variant="outline" className="max-w-[320px] truncate text-[11px]">
+                  {taxonomyBreadcrumb}
+                </Badge>
+              ) : null}
+              <Link
+                href="/profile"
+                className="flex items-center gap-2.5 rounded-full border border-border bg-surface-muted/60 py-1 pl-1 pr-3 text-xs transition-colors hover:bg-surface-muted"
+              >
+                <UserAvatar
+                  src={profileQuery.data.avatar_url}
+                  name={profileQuery.data.full_name}
+                  size="xs"
+                />
+                <span className="font-medium text-foreground">{profileQuery.data.full_name}</span>
+              </Link>
+            </div>
+          ) : null}
         </CardHeader>
         <CardContent className="space-y-4">
           <ResumeUploadDropzone
@@ -135,6 +219,8 @@ export function ResumeAnalyzerWorkspace() {
       ) : displayedAnalysis ? (
         <AnalysisResultsGrid analysis={displayedAnalysis} />
       ) : null}
+        </>
+      )}
 
       <Card>
         <CardHeader>
@@ -178,6 +264,7 @@ export function ResumeAnalyzerWorkspace() {
                       size="sm"
                       variant="outline"
                       onClick={() => {
+                        setActiveTab("analyze");
                         setSelectedResumeId(item.resume_id);
                         setActiveAnalysis(null);
                       }}
@@ -188,6 +275,7 @@ export function ResumeAnalyzerWorkspace() {
                       size="sm"
                       disabled={analyzeMutation.isPending}
                       onClick={() => {
+                        setActiveTab("analyze");
                         setSelectedResumeId(item.resume_id);
                         void handleAnalyze(item.resume_id);
                       }}

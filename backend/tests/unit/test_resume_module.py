@@ -279,3 +279,241 @@ async def test_fr013_to_fr015_analyze_resume_via_ai_gateway(client: AsyncClient)
     assert len(data["weaknesses"]) >= 3
     assert len(data["recommendations"]) >= 3
     assert data["latency_ms"] < 10000
+
+
+def test_cv_builder_enforces_zero_hallucination_and_renders_ats_pdf_docx() -> None:
+    import io
+    from datetime import date
+
+    from docx import Document
+    from pypdf import PdfReader
+
+    from app.core.i18n import OutputLanguage
+    from app.modules.auth.schemas import UserClass
+    from app.modules.profile.schemas import (
+        CertificationItem,
+        EducationItem,
+        ExperienceItem,
+        ProfileResponse,
+        SkillItem,
+        SkillProficiency,
+    )
+    from app.modules.resume.cv_builder import (
+        apply_language_repairs,
+        build_grounded_cv_document,
+        find_mixed_language_leaks,
+        has_vietnamese_diacritics,
+        render_ats_cv_docx,
+        render_ats_cv_pdf,
+    )
+    from app.modules.resume.schemas import GeneratedCVLLMOutput
+
+    profile = ProfileResponse(
+        full_name="Trần Mạnh Hùng",
+        title="IT Manager",
+        user_class=UserClass.IT_MANAGER,
+        current_role="IT Specialist",
+        target_role="IT Manager",
+        location="TP. Hồ Chí Minh",
+        bio="8 years managing enterprise Microsoft 365 and Cisco network infrastructure.",
+        experiences=[
+            ExperienceItem(
+                company="ECCO Vietnam Co., Ltd.",
+                position="IT Specialist",
+                start_date=date(2018, 10, 1),
+                end_date=None,
+                is_current=True,
+                description="Managed Microsoft 365, Azure AD, and Cisco networks.",
+            )
+        ],
+        educations=[
+            EducationItem(
+                institution="HCMUT",
+                degree="Bachelor of Engineering",
+                field_of_study="Information Technology",
+                start_year=2012,
+                end_year=2016,
+            )
+        ],
+        skills=[
+            SkillItem(name="Microsoft 365", proficiency=SkillProficiency.EXPERT),
+            SkillItem(name="Đám mây & Định danh", proficiency=SkillProficiency.ADVANCED),
+            SkillItem(name="Phân tích dữ liệu", proficiency=SkillProficiency.ADVANCED),
+        ],
+        certifications=[
+            CertificationItem(
+                name="ITIL 4 Foundation",
+                issuer="AXELOS",
+                issue_date=date(2023, 5, 1),
+            )
+        ],
+        completeness_score=95,
+    )
+
+    # Simulate LLM translating real VI skills by source_index, attempting fake index=99 skill,
+    # fake experience/education indices, and unverified metrics (99.99%, $50M)
+    hallucinated_llm = GeneratedCVLLMOutput.model_validate(
+        {
+            "headline": "IT Manager & Infrastructure Lead",
+            "localized_location": "Ho Chi Minh City, Vietnam",
+            "professional_summary": (
+                "IT specialist with 8 years managing Microsoft 365 and Cisco infrastructure."
+            ),
+            "skill_groups": [
+                {
+                    "category": "Cloud & Identity",
+                    "skills": [
+                        {"source_index": 0, "localized_name": "Microsoft 365"},
+                        {"source_index": 1, "localized_name": "Cloud & Identity"},
+                        {"source_index": 99, "localized_name": "Quantum Blockchain AI"},
+                    ],
+                }
+            ],
+            "experiences": [
+                {
+                    "source_index": 0,
+                    "position": "IT Specialist",
+                    "company": "ECCO Vietnam Co., Ltd.",
+                    "bullets": [
+                        "Administered Microsoft 365 and Azure AD across operations.",
+                        "Increased company profits by 99.99% with $50M savings.",
+                    ],
+                },
+                {
+                    "source_index": 99,
+                    "position": "Fake CTO",
+                    "company": "Hallucinated Corp",
+                    "bullets": ["Invented role that does not exist in DB."],
+                },
+            ],
+            "educations": [
+                {
+                    "source_index": 0,
+                    "degree": "Bachelor of Engineering",
+                    "field_of_study": "Information Technology",
+                    "institution": "HCMUT",
+                },
+                {
+                    "source_index": 7,
+                    "degree": "Fake PhD",
+                    "institution": "Fake University",
+                },
+            ],
+            "certifications": [
+                {
+                    "source_index": 0,
+                    "name": "ITIL 4 Foundation",
+                    "issuer": "AXELOS",
+                }
+            ],
+        }
+    )
+
+    doc, grounding, checklist = build_grounded_cv_document(
+        profile=profile,
+        email="hung@careeros.ai",
+        llm_output=hallucinated_llm,
+        language=OutputLanguage.EN,
+    )
+
+    # Hallucinated experience/education dropped; DB dates anchored exactly
+    assert len(doc.experiences) == 1
+    assert doc.experiences[0].start_date == "10/2018"
+    assert doc.experiences[0].is_current is True
+    assert len(doc.educations) == 1
+    assert doc.educations[0].start_year == 2012
+    assert doc.educations[0].end_year == 2016
+    assert len(doc.certifications) == 1
+    assert doc.certifications[0].issue_date == "05/2023"
+
+    # Hallucinated skill index=99 filtered out; VI skills localized cleanly to 100% EN!
+    all_emitted_skills = {s for grp in doc.skill_groups for s in grp.skills}
+    assert "Quantum Blockchain AI" not in all_emitted_skills
+    assert all_emitted_skills == {"Microsoft 365", "Cloud & Identity", "Data Analytics"}
+    assert "Quantum Blockchain AI" in grounding.filtered_unverified_skills
+    assert grounding.language_purity_passed is True
+    assert all(not has_vietnamese_diacritics(s) for s in all_emitted_skills)
+
+    # Verify mixed-language leak detector & repair pass catches residual VI diacritics in EN
+    dirty_doc = doc.model_copy(
+        update={
+            "skill_groups": [
+                doc.skill_groups[0].model_copy(
+                    update={"skills": ["Microsoft 365", "Hệ thống Sản xuất OT"]}
+                )
+            ]
+        }
+    )
+    leaks = find_mixed_language_leaks(dirty_doc, OutputLanguage.EN)
+    assert "skill_group.0.skill.1" in leaks
+    repaired_doc, repaired_keys = apply_language_repairs(dirty_doc, {}, OutputLanguage.EN)
+    assert "skill_group.0.skill.1" in repaired_keys
+    assert find_mixed_language_leaks(repaired_doc, OutputLanguage.EN) == {}
+    assert repaired_doc.skill_groups[0].skills[1] == "OT Manufacturing Systems"
+
+    # Hallucinated percentages/currency detected and sanitized
+    assert grounding.unverified_numbers_detected
+    joined_bullets = " ".join(doc.experiences[0].bullets)
+    assert "99.99%" not in joined_bullets
+    assert "$50M" not in joined_bullets
+    assert len(checklist) == 8
+    assert all(item.passed for item in checklist)
+
+    # Rendered PDF & DOCX are valid, ATS-readable, and contain zero VI diacritics outside full_name
+    pdf_bytes = render_ats_cv_pdf(doc, language=OutputLanguage.EN)
+    assert pdf_bytes.startswith(b"%PDF-")
+    extracted_pdf = "\n".join(
+        page.extract_text() or "" for page in PdfReader(io.BytesIO(pdf_bytes)).pages
+    )
+    assert "WORK EXPERIENCE" in extracted_pdf
+    assert "ECCO Vietnam" in extracted_pdf
+    assert "Data Analytics" in extracted_pdf
+    assert not has_vietnamese_diacritics(extracted_pdf.replace("Trần Mạnh Hùng", ""))
+
+    docx_bytes = render_ats_cv_docx(doc, language=OutputLanguage.EN)
+    parsed_docx = Document(io.BytesIO(docx_bytes))
+    docx_text = "\n".join(p.text for p in parsed_docx.paragraphs)
+    assert "PROFESSIONAL SUMMARY" in docx_text
+    assert "Microsoft 365" in docx_text
+
+
+async def test_generate_from_profile_rejects_empty_profile_422(client: AsyncClient) -> None:
+    from unittest.mock import patch
+
+    from app.modules.auth.schemas import UserClass
+    from app.modules.profile.schemas import ProfileResponse
+
+    user_id = uuid.uuid4()
+    supabase_uid = uuid.uuid4()
+    user = User(
+        id=user_id,
+        supabase_uid=supabase_uid,
+        email="empty@careeros.ai",
+        full_name="Empty Profile",
+        user_class="engineer",
+        is_active=True,
+    )
+    mock_db = MagicMock()
+    mock_db.scalar = AsyncMock(return_value=user)
+    app.dependency_overrides[get_db] = lambda: mock_db
+    app.dependency_overrides[get_resume_service] = lambda: ResumeService(
+        storage_client=MagicMock(),
+        ai_gateway=MagicMock(),
+    )
+
+    empty_profile = ProfileResponse(
+        full_name="Empty Profile",
+        user_class=UserClass.ENGINEER,
+        completeness_score=10,
+    )
+    with patch(
+        "app.modules.resume.service.ProfileService.get_full_profile",
+        new=AsyncMock(return_value=empty_profile),
+    ):
+        resp = await client.post(
+            "/api/v1/resume/generate-from-profile",
+            headers={"Authorization": f"Bearer {_make_jwt(str(supabase_uid))}"},
+            json={"language": "vi"},
+        )
+    assert resp.status_code == 422
+    assert resp.json()["error"]["code"] == "PROFILE_DATA_INSUFFICIENT"

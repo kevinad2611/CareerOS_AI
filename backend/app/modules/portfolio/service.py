@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.exceptions import AppException
-from app.core.i18n import build_language_constraint
+from app.core.i18n import OutputLanguage, build_language_constraint
 from app.core.storage import R2StorageClient
 from app.modules.ai_gateway.schemas import AIFeature, PromptSpec
 from app.modules.ai_gateway.service import AIGatewayService
@@ -25,6 +25,7 @@ from app.modules.portfolio.schemas import (
     PublicPortfolioResponse,
 )
 from app.modules.profile.service import ProfileService
+from app.modules.profile.taxonomy import format_taxonomy_path
 
 _TEMPLATE_GUIDANCE: dict[PortfolioTemplate, str] = {
     PortfolioTemplate.IT_PROFESSIONAL: (
@@ -47,11 +48,63 @@ def _slugify(value: str) -> str:
     slug = re.sub(r"[^a-z0-9]+", "-", normalized.lower()).strip("-")
     if len(slug) < 3:
         slug = f"pro-{uuid.uuid4().hex[:6]}"
-    return slug[:60]
+    return slug[:56]
+
+
+def _default_slug_for_language(full_name: str, language: OutputLanguage) -> str:
+    base = _slugify(full_name)
+    suffix = f"-{language.value}"
+    if base.endswith(suffix):
+        return base[:60]
+    return f"{base}{suffix}"[:60]
+
+
+def _build_strict_portfolio_language_rules(language: OutputLanguage) -> list[str]:
+    if language == OutputLanguage.EN:
+        return [
+            build_language_constraint(
+                language,
+                domain=(
+                    "portfolio fields (hero_title, hero_subtitle, localized_location, about, "
+                    "core_skills, highlights, projects, experiences, educations, "
+                    "certifications, call_to_action)"
+                ),
+            ),
+            (
+                "STRICT ZERO MIXED-LANGUAGE RULE (ENGLISH): Translate and adapt EVERY single "
+                "input field from CONTEXT into 100% fluent, natural executive English — including "
+                "localized_location (e.g. 'Tp. Hồ Chí Minh' -> 'Ho Chi Minh City, Vietnam'), "
+                "every experience position, company legal entity "
+                "(e.g. 'Công ty TNHH' -> 'Co., Ltd.', 'Công ty Cổ phần' -> 'JSC'), "
+                "every experience description, every education degree/institution, "
+                "and every certification. NEVER leave Vietnamese sentences, Vietnamese "
+                "phrases, or Vietnamese diacritics in any output field (except the person's proper "
+                "name if explicitly quoted)."
+            ),
+        ]
+    return [
+        build_language_constraint(
+            language,
+            domain=(
+                "portfolio fields (hero_title, hero_subtitle, localized_location, about, "
+                "core_skills, highlights, projects, experiences, educations, "
+                "certifications, call_to_action)"
+            ),
+        ),
+        (
+            "STRICT ZERO MIXED-LANGUAGE RULE (VIETNAMESE): Write and translate 100% of every "
+            "output field — including hero_title, hero_subtitle, localized_location, about, "
+            "highlights, projects, experiences (chức danh, mô tả công việc), educations, "
+            "certifications, and call_to_action — into natural, polished Vietnamese. "
+            "Translate English narrative text and job descriptions into Vietnamese; keep ONLY "
+            "internationally standard technical terms, product/brand names, and certification "
+            "acronyms (e.g. Microsoft 365, Azure AD, Power BI, SQL, AWS, Cisco, ITIL, ISO 27001)."
+        ),
+    ]
 
 
 class PortfolioService:
-    """SF-05 AI Portfolio Generator service (4 templates, Public URL, PDF, QR on R2)."""
+    """SF-05 AI Portfolio Generator service (independent VI/EN portfolios, 4 templates, PDF, QR)."""
 
     def __init__(
         self,
@@ -70,61 +123,113 @@ class PortfolioService:
         ip_address: str | None = None,
         user_agent: str | None = None,
     ) -> PortfolioResponse:
-        slug = payload.slug or _slugify(user.full_name)
+        lang = payload.language
+
+        existing_for_lang = await db.scalar(
+            select(Portfolio).where(
+                Portfolio.user_id == user.id,
+                Portfolio.language == lang.value,
+                Portfolio.deleted_at.is_(None),
+            )
+        )
+
+        explicit_slug = payload.slug is not None
+        if explicit_slug:
+            slug = payload.slug or _default_slug_for_language(user.full_name, lang)
+        elif existing_for_lang is not None:
+            slug = existing_for_lang.slug
+        else:
+            slug = _default_slug_for_language(user.full_name, lang)
 
         existing_by_slug = await db.scalar(
             select(Portfolio).where(Portfolio.slug == slug, Portfolio.deleted_at.is_(None))
         )
-        if existing_by_slug is not None and existing_by_slug.user_id != user.id:
-            raise AppException(
-                code="SLUG_ALREADY_TAKEN",
-                message="This portfolio URL slug is already in use. Please choose another.",
-                status_code=status.HTTP_409_CONFLICT,
-            )
+        if existing_by_slug is not None and (
+            existing_for_lang is None or existing_by_slug.id != existing_for_lang.id
+        ):
+            if existing_by_slug.user_id != user.id:
+                raise AppException(
+                    code="SLUG_ALREADY_TAKEN",
+                    message="This portfolio URL slug is already in use. Please choose another.",
+                    status_code=status.HTTP_409_CONFLICT,
+                )
+            if explicit_slug:
+                raise AppException(
+                    code="SLUG_ALREADY_TAKEN",
+                    message=(
+                        "This slug is already used by your other language portfolio. "
+                        "Use distinct slugs for Vietnamese (VI) and English (EN) versions "
+                        f"(e.g. '{slug}-{lang.value}')."
+                    ),
+                    status_code=status.HTTP_409_CONFLICT,
+                )
+            slug = f"{_slugify(user.full_name)}-{lang.value}-{uuid.uuid4().hex[:4]}"[:60]
 
         profile = await ProfileService.get_full_profile(db, user)
         settings = get_settings()
         portfolio_url = f"{settings.public_web_url.rstrip('/')}/p/{slug}"
 
+        taxonomy_path = format_taxonomy_path(
+            profile.industry_group_code,
+            profile.industry_sector_code,
+            profile.specialization_code,
+            language=lang,
+        )
+
         prompt_spec = PromptSpec(
             role=(
-                "Executive Personal Branding Copywriter and Technical Portfolio Designer "
-                "for IT & Engineering professionals."
+                "Executive Personal Branding Copywriter, Bilingual Career Translator, and "
+                "Portfolio Designer across all professional industries."
             ),
             context={
                 "template": payload.template.value,
                 "template_focus": _TEMPLATE_GUIDANCE[payload.template],
-                "output_language": payload.language.value,
+                "output_language": lang.value,
+                "career_taxonomy_path": taxonomy_path,
                 "full_name": profile.full_name,
                 "title": profile.title,
+                "location": profile.location,
                 "current_role": profile.current_role,
                 "target_role": profile.target_role,
                 "bio": profile.bio,
                 "skills": [s.name for s in profile.skills],
-                "experiences": [e.model_dump(mode="json") for e in profile.experiences[:5]],
-                "certifications": [c.model_dump(mode="json") for c in profile.certifications[:5]],
+                "experiences": [e.model_dump(mode="json") for e in profile.experiences[:8]],
+                "educations": [ed.model_dump(mode="json") for ed in profile.educations[:5]],
+                "certifications": [c.model_dump(mode="json") for c in profile.certifications[:8]],
             },
             task=(
-                "Generate polished, recruiter-ready portfolio copy tailored to the selected "
-                "template: hero_title, hero_subtitle, about narrative, core_skills, 2-4 metric "
-                "highlights, 2-4 featured projects/case studies, and a concise call_to_action."
+                "Generate a 100%-localized, recruiter-ready portfolio tailored to the selected "
+                "template and output_language: hero_title, hero_subtitle, localized_location, "
+                "about narrative, core_skills, 2-4 metric highlights, 2-4 featured projects/case "
+                "studies, fully translated experiences (preserving every employer and date range "
+                "from CONTEXT), fully translated educations, fully translated certifications, "
+                "and a concise call_to_action."
             ),
             constraints=[
-                "Ground every project, employer, and skill strictly in CONTEXT.",
-                "Highlight quantified impact matching the chosen template style.",
-                build_language_constraint(
-                    payload.language,
-                    domain=(
-                        "portfolio copy (hero_title, hero_subtitle, about, highlights labels, "
-                        "projects, call_to_action)"
-                    ),
+                (
+                    "Ground every employer, date, project, education, certification, "
+                    "and skill strictly in CONTEXT."
                 ),
+                "Highlight quantified impact matching the chosen template style.",
+                (
+                    "Preserve chronological order and factual dates of all experiences, "
+                    "educations, and certifications."
+                ),
+                *_build_strict_portfolio_language_rules(lang),
             ],
             output_schema=PortfolioContentLLMOutput.model_json_schema(),
             validation=[
                 "highlights must contain at least 2 items.",
                 "projects must contain at least 2 items.",
                 "core_skills must contain at least 2 items.",
+                (
+                    "experiences must cover the entries provided in CONTEXT "
+                    "(empty list only if CONTEXT.experiences is empty)."
+                ),
+                (
+                    "Every single text field must strictly match output_language "
+                    "with zero mixed-language leakage."
+                ),
             ],
         )
 
@@ -135,36 +240,47 @@ class PortfolioService:
             prompt_spec=prompt_spec,
             response_schema=PortfolioContentLLMOutput,
         )
-        content = gateway_res.data.model_copy(update={"language": payload.language})
-        portfolio_id = existing_by_slug.id if existing_by_slug else uuid.uuid4()
+        content = gateway_res.data.model_copy(update={"language": lang})
+        portfolio_id = existing_for_lang.id if existing_for_lang else uuid.uuid4()
+
+        avatar_bytes: bytes | None = None
+        if profile.avatar_url:
+            avatar_key = await ProfileService.get_avatar_object_key(db, user.id)
+            if isinstance(avatar_key, str) and avatar_key:
+                avatar_bytes = self._storage.download_bytes(avatar_key)
 
         pdf_bytes = generate_portfolio_pdf(
             full_name=profile.full_name,
             template=payload.template.value,
             content=content,
             portfolio_url=portfolio_url,
-            experiences=profile.experiences,
-            certifications=profile.certifications,
-            language=payload.language,
+            experiences=content.experiences,
+            educations=content.educations,
+            certifications=content.certifications,
+            language=lang,
+            avatar_bytes=avatar_bytes,
+            taxonomy_path=taxonomy_path,
         )
         qr_bytes = generate_qr_code_png(portfolio_url)
 
         pdf_url = self._storage.upload_bytes(
-            object_key=f"portfolios/{user.id}/{portfolio_id}/portfolio.pdf",
+            object_key=f"portfolios/{user.id}/{portfolio_id}/portfolio-{lang.value}.pdf",
             data=pdf_bytes,
             content_type="application/pdf",
         )
         qr_url = self._storage.upload_bytes(
-            object_key=f"portfolios/{user.id}/{portfolio_id}/qr.png",
+            object_key=f"portfolios/{user.id}/{portfolio_id}/qr-{lang.value}.png",
             data=qr_bytes,
             content_type="image/png",
         )
 
         now = datetime.now(UTC)
-        if existing_by_slug is not None:
-            portfolio = existing_by_slug
+        if existing_for_lang is not None:
+            portfolio = existing_for_lang
             portfolio.resume_id = payload.resume_id
+            portfolio.language = lang.value
             portfolio.template = payload.template.value
+            portfolio.slug = slug
             portfolio.portfolio_url = portfolio_url
             portfolio.pdf_url = pdf_url
             portfolio.qr_url = qr_url
@@ -177,6 +293,7 @@ class PortfolioService:
                 id=portfolio_id,
                 user_id=user.id,
                 resume_id=payload.resume_id,
+                language=lang.value,
                 template=payload.template.value,
                 slug=slug,
                 portfolio_url=portfolio_url,
@@ -199,7 +316,11 @@ class PortfolioService:
             resource_id=portfolio.id,
             ip_address=ip_address,
             user_agent=user_agent,
-            metadata={"slug": slug, "template": payload.template.value},
+            metadata={
+                "slug": slug,
+                "template": payload.template.value,
+                "language": lang.value,
+            },
         )
         await db.commit()
         return self._map_portfolio(portfolio)
@@ -245,19 +366,50 @@ class PortfolioService:
                 status_code=status.HTTP_404_NOT_FOUND,
             )
 
+        siblings_result = await db.scalars(
+            select(Portfolio).where(
+                Portfolio.user_id == portfolio.user_id,
+                Portfolio.is_published.is_(True),
+                Portfolio.deleted_at.is_(None),
+            )
+        )
+        sibling_rows = siblings_result.all() if siblings_result is not None else []
+        lang = OutputLanguage(
+            portfolio.language
+            if getattr(portfolio, "language", None) in ("vi", "en")
+            else portfolio.content.get("language", "vi")
+        )
+        alternate_slugs: dict[str, str] = {lang.value: portfolio.slug}
+        for row in sibling_rows:
+            row_lang = (
+                row.language
+                if getattr(row, "language", None) in ("vi", "en")
+                else row.content.get("language", "vi")
+            )
+            alternate_slugs[str(row_lang)] = row.slug
+
+        content = PortfolioContentLLMOutput.model_validate(portfolio.content).model_copy(
+            update={"language": lang}
+        )
         profile = await ProfileService.get_full_profile(db, user)
         return PublicPortfolioResponse(
             full_name=profile.full_name,
             title=profile.title,
-            location=profile.location,
+            location=content.localized_location or profile.location,
             linkedin_url=profile.linkedin_url,
             github_url=profile.github_url,
+            avatar_url=profile.avatar_url,
+            industry_group_code=profile.industry_group_code,
+            industry_sector_code=profile.industry_sector_code,
+            specialization_code=profile.specialization_code,
+            language=lang,
+            alternate_slugs=alternate_slugs,
             template=PortfolioTemplate(portfolio.template),
             slug=portfolio.slug,
             portfolio_url=portfolio.portfolio_url,
             pdf_url=portfolio.pdf_url,
             qr_url=portfolio.qr_url,
-            content=PortfolioContentLLMOutput.model_validate(portfolio.content),
+            content=content,
             experiences=profile.experiences,
             educations=profile.educations,
             certifications=profile.certifications,
@@ -265,14 +417,25 @@ class PortfolioService:
 
     @staticmethod
     def _map_portfolio(row: Portfolio) -> PortfolioResponse:
+        raw_lang = getattr(row, "language", None)
+        lang_str = (
+            raw_lang
+            if raw_lang in ("vi", "en")
+            else str(row.content.get("language", OutputLanguage.VI.value))
+        )
+        lang = OutputLanguage(lang_str if lang_str in ("vi", "en") else "vi")
+        content = PortfolioContentLLMOutput.model_validate(row.content).model_copy(
+            update={"language": lang}
+        )
         return PortfolioResponse(
             portfolio_id=row.id,
+            language=lang,
             template=PortfolioTemplate(row.template),
             slug=row.slug,
             portfolio_url=row.portfolio_url,
             pdf_url=row.pdf_url,
             qr_url=row.qr_url,
-            content=PortfolioContentLLMOutput.model_validate(row.content),
+            content=content,
             is_published=row.is_published,
             model_used=row.model_used,
             created_at=row.created_at,

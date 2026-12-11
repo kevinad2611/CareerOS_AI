@@ -1,12 +1,15 @@
+import contextlib
 import uuid
 from decimal import Decimal
 
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.storage import R2StorageClient
 from app.modules.audit.service import AuditService
 from app.modules.auth.models import User
 from app.modules.auth.schemas import UserClass
+from app.modules.profile.avatar import validate_and_process_avatar
 from app.modules.profile.models import (
     Certification,
     Education,
@@ -24,6 +27,7 @@ from app.modules.profile.schemas import (
     SkillItem,
     SkillProficiency,
 )
+from app.modules.profile.taxonomy import derive_legacy_user_class
 
 
 class ProfileService:
@@ -33,15 +37,52 @@ class ProfileService:
     async def initialize_empty_profile(
         db: AsyncSession,
         user_id: uuid.UUID,
+        *,
+        industry_group_code: str | None = None,
+        industry_sector_code: str | None = None,
+        specialization_code: str | None = None,
     ) -> UserProfile:
         existing = await db.scalar(select(UserProfile).where(UserProfile.user_id == user_id))
         if existing is not None:
             return existing
 
-        profile = UserProfile(id=uuid.uuid4(), user_id=user_id, completeness_score=10)
+        profile = UserProfile(
+            id=uuid.uuid4(),
+            user_id=user_id,
+            industry_group_code=industry_group_code,
+            industry_sector_code=industry_sector_code,
+            specialization_code=specialization_code,
+            completeness_score=15 if industry_group_code else 10,
+        )
         db.add(profile)
         await db.flush()
         return profile
+
+    @staticmethod
+    async def get_user_taxonomy(
+        db: AsyncSession,
+        user_id: uuid.UUID,
+    ) -> tuple[str | None, str | None, str | None]:
+        """Lightweight read-only helper for cross-module taxonomy access (Auth, Resume, Career)."""
+        try:
+            result = await db.execute(
+                select(
+                    UserProfile.industry_group_code,
+                    UserProfile.industry_sector_code,
+                    UserProfile.specialization_code,
+                ).where(UserProfile.user_id == user_id)
+            )
+            row = result.first() if result is not None else None
+            if row is None:
+                return None, None, None
+            g, s, sp = row[0], row[1], row[2]
+            return (
+                g if isinstance(g, str) else None,
+                s if isinstance(s, str) else None,
+                sp if isinstance(sp, str) else None,
+            )
+        except Exception:
+            return None, None, None
 
     @staticmethod
     def calculate_completeness_score(
@@ -173,12 +214,99 @@ class ProfileService:
             bio=profile.bio,
             linkedin_url=profile.linkedin_url,
             github_url=profile.github_url,
+            avatar_url=profile.avatar_url,
+            industry_group_code=profile.industry_group_code,
+            industry_sector_code=profile.industry_sector_code,
+            specialization_code=profile.specialization_code,
             experiences=experiences,
             educations=educations,
             skills=skills,
             certifications=certifications,
             completeness_score=profile.completeness_score,
         )
+
+    @staticmethod
+    async def get_avatar_object_key(db: AsyncSession, user_id: uuid.UUID) -> str | None:
+        return await db.scalar(
+            select(UserProfile.avatar_object_key).where(UserProfile.user_id == user_id)
+        )
+
+    @classmethod
+    async def upload_avatar(
+        cls,
+        db: AsyncSession,
+        user: User,
+        data: bytes,
+        *,
+        storage_client: R2StorageClient | None = None,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+    ) -> ProfileResponse:
+        processed_bytes, content_type = validate_and_process_avatar(data)
+        storage = storage_client or R2StorageClient()
+        profile = await cls.initialize_empty_profile(db, user.id)
+        old_key = profile.avatar_object_key
+
+        new_key = f"avatars/{user.id}/{uuid.uuid4()}.png"
+        avatar_url = storage.upload_bytes(
+            object_key=new_key,
+            data=processed_bytes,
+            content_type=content_type,
+        )
+        profile.avatar_url = avatar_url
+        profile.avatar_object_key = new_key
+        await db.flush()
+
+        if old_key and old_key != new_key:
+            with contextlib.suppress(Exception):
+                storage.delete_object(old_key)
+
+        await AuditService.log_event(
+            db,
+            action="profile.avatar_updated",
+            resource_type="user_profile",
+            user_id=user.id,
+            resource_id=profile.id,
+            ip_address=ip_address,
+            user_agent=user_agent,
+            metadata={"size_bytes": len(processed_bytes), "content_type": content_type},
+        )
+        await db.commit()
+        return await cls.get_full_profile(db, user)
+
+    @classmethod
+    async def delete_avatar(
+        cls,
+        db: AsyncSession,
+        user: User,
+        *,
+        storage_client: R2StorageClient | None = None,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+    ) -> ProfileResponse:
+        storage = storage_client or R2StorageClient()
+        profile = await cls.initialize_empty_profile(db, user.id)
+        old_key = profile.avatar_object_key
+
+        profile.avatar_url = None
+        profile.avatar_object_key = None
+        await db.flush()
+
+        if old_key:
+            with contextlib.suppress(Exception):
+                storage.delete_object(old_key)
+
+        await AuditService.log_event(
+            db,
+            action="profile.avatar_removed",
+            resource_type="user_profile",
+            user_id=user.id,
+            resource_id=profile.id,
+            ip_address=ip_address,
+            user_agent=user_agent,
+        )
+        await db.commit()
+        return await cls.get_full_profile(db, user)
 
     @classmethod
     async def update_full_profile(
@@ -192,11 +320,18 @@ class ProfileService:
     ) -> ProfileResponse:
         from app.modules.auth.service import AuthService
 
+        resolved_user_class = payload.user_class or UserClass(
+            derive_legacy_user_class(
+                payload.industry_group_code,
+                payload.industry_sector_code,
+                payload.specialization_code,
+            )
+        )
         await AuthService.update_user_identity(
             db,
             user=user,
             full_name=payload.full_name,
-            user_class=payload.user_class,
+            user_class=resolved_user_class,
         )
 
         profile = await cls.initialize_empty_profile(db, user.id)
@@ -207,6 +342,9 @@ class ProfileService:
         profile.bio = payload.bio
         profile.linkedin_url = payload.linkedin_url
         profile.github_url = payload.github_url
+        profile.industry_group_code = payload.industry_group_code
+        profile.industry_sector_code = payload.industry_sector_code
+        profile.specialization_code = payload.specialization_code
 
         # Replace experiences, educations, certifications atomically for current user
         await db.execute(delete(Experience).where(Experience.user_id == user.id))
@@ -330,6 +468,10 @@ class ProfileService:
             bio=profile.bio,
             linkedin_url=profile.linkedin_url,
             github_url=profile.github_url,
+            avatar_url=profile.avatar_url,
+            industry_group_code=profile.industry_group_code,
+            industry_sector_code=profile.industry_sector_code,
+            specialization_code=profile.specialization_code,
             experiences=saved_experiences,
             educations=saved_educations,
             skills=saved_skills,

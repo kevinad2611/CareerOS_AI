@@ -8,11 +8,12 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { CareerTaxonomySelector } from "@/features/profile/components/CareerTaxonomySelector";
+import { deriveLegacyUserClass } from "@/features/profile/taxonomy";
 import { ApiClientError } from "@/lib/api-client";
 import { getAuthDict, useI18n } from "@/lib/i18n";
-import type { UserClass } from "@/types/api";
 import { useRegisterMutation } from "../hooks/use-auth";
-import { registerFormSchema, USER_CLASS_OPTIONS } from "../schemas";
+import { registerFormSchema } from "../schemas";
 import { PasswordStrengthBar } from "./PasswordStrengthBar";
 
 export function RegisterForm() {
@@ -23,7 +24,9 @@ export function RegisterForm() {
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
-  const [userClass, setUserClass] = useState<UserClass>("engineer");
+  const [groupCode, setGroupCode] = useState<string | null>("tech-data");
+  const [sectorCode, setSectorCode] = useState<string | null>(null);
+  const [specCode, setSpecCode] = useState<string | null>(null);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -32,10 +35,18 @@ export function RegisterForm() {
     event.preventDefault();
     setFormError(null);
 
+    if (!groupCode) {
+      setFormError(t.industryRequired);
+      return;
+    }
+
     const parsed = registerFormSchema.safeParse({
       full_name: fullName,
       email,
-      user_class: userClass,
+      user_class: deriveLegacyUserClass(groupCode, sectorCode, specCode),
+      industry_group_code: groupCode,
+      industry_sector_code: sectorCode,
+      specialization_code: specCode,
       password,
     });
     if (!parsed.success) {
@@ -45,7 +56,11 @@ export function RegisterForm() {
 
     try {
       const result = await registerMutation.mutateAsync(parsed.data);
-      router.push(`/verify-email?email=${encodeURIComponent(result.email)}`);
+      const params = new URLSearchParams({ email: result.email });
+      if (result.industry_group_code) params.set("group", result.industry_group_code);
+      if (result.industry_sector_code) params.set("sector", result.industry_sector_code);
+      if (result.specialization_code) params.set("spec", result.specialization_code);
+      router.push(`/verify-email?${params.toString()}`);
     } catch (error) {
       setFormError(error instanceof ApiClientError ? error.message : t.failedError);
     }
@@ -79,21 +94,20 @@ export function RegisterForm() {
         />
       </div>
 
-      <div className="space-y-1.5">
-        <Label htmlFor="reg-class">{t.userClassLabel}</Label>
-        <select
-          id="reg-class"
-          value={userClass}
-          onChange={(e) => setUserClass(e.target.value as UserClass)}
-          className="flex h-10 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-        >
-          {USER_CLASS_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
-      </div>
+      <CareerTaxonomySelector
+        idPrefix="reg-tax"
+        layout="stacked"
+        requiredGroup
+        showClear={false}
+        groupCode={groupCode}
+        sectorCode={sectorCode}
+        specCode={specCode}
+        onChange={(patch) => {
+          setGroupCode(patch.industry_group_code);
+          setSectorCode(patch.industry_sector_code);
+          setSpecCode(patch.specialization_code);
+        }}
+      />
 
       <div className="space-y-1.5">
         <Label htmlFor="reg-password">{t.passwordLabel}</Label>

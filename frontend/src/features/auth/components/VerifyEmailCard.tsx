@@ -5,9 +5,11 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { getTaxonomyBreadcrumb } from "@/features/profile/taxonomy";
 import { ApiClientError } from "@/lib/api-client";
 import { useI18n } from "@/lib/i18n";
 import { useVerifyEmailMutation } from "../hooks/use-auth";
@@ -16,10 +18,16 @@ export function VerifyEmailCard() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const verifyMutation = useVerifyEmailMutation();
-  const { isVi } = useI18n();
+  const { locale, isVi } = useI18n();
 
   const [email, setEmail] = useState(searchParams.get("email") ?? "");
   const [token, setToken] = useState(searchParams.get("token") ?? "");
+  const registeredIndustry = getTaxonomyBreadcrumb(
+    searchParams.get("group"),
+    searchParams.get("sector"),
+    searchParams.get("spec"),
+    locale,
+  );
   const [cooldown, setCooldown] = useState(0);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -83,8 +91,15 @@ export function VerifyEmailCard() {
 
   return (
     <div className="space-y-5">
-      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary-soft text-primary">
-        <MailCheck className="h-6 w-6" />
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary-soft text-primary">
+          <MailCheck className="h-6 w-6" />
+        </div>
+        {registeredIndustry ? (
+          <Badge variant="outline" className="max-w-[260px] truncate text-[11px]">
+            {registeredIndustry}
+          </Badge>
+        ) : null}
       </div>
 
       {statusMessage ? <Alert variant="success">{statusMessage}</Alert> : null}

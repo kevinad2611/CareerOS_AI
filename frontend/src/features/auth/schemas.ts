@@ -27,7 +27,13 @@ const strongPasswordSchema = z
 export const registerFormSchema = z.object({
   full_name: z.string().trim().min(2, "Họ tên phải có ít nhất 2 ký tự.").max(150),
   email: z.string().trim().email("Địa chỉ email không hợp lệ."),
-  user_class: userClassSchema,
+  user_class: userClassSchema.optional(),
+  industry_group_code: z
+    .string()
+    .trim()
+    .min(1, "Vui lòng chọn Nhóm ngành nghề (Cấp 1)."),
+  industry_sector_code: z.string().trim().nullable().optional(),
+  specialization_code: z.string().trim().nullable().optional(),
   password: strongPasswordSchema,
 });
 
@@ -56,6 +62,9 @@ export const registerResponseSchema = z.object({
   email: z.string(),
   email_verified: z.boolean(),
   message: z.string(),
+  industry_group_code: z.string().nullable().optional(),
+  industry_sector_code: z.string().nullable().optional(),
+  specialization_code: z.string().nullable().optional(),
 });
 
 export const loginResponseSchema = z.object({
@@ -69,6 +78,9 @@ export const loginResponseSchema = z.object({
     full_name: z.string(),
     user_class: userClassSchema,
     plan: z.string(),
+    industry_group_code: z.string().nullable().optional(),
+    industry_sector_code: z.string().nullable().optional(),
+    specialization_code: z.string().nullable().optional(),
   }),
 });
 

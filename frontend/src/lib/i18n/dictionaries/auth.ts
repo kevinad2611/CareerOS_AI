@@ -3,13 +3,13 @@ import type { Locale } from "../types";
 export const authDict = {
   vi: {
     split: {
-      headline: "Nền tảng AI tăng tốc sự nghiệp cho nhân sự IT & Engineering",
+      headline: "Nền tảng AI tăng tốc sự nghiệp đa ngành theo cây ngành nghề 3 cấp độ",
       subheadline:
-        "Từ phân tích CV chuẩn ATS đến lộ trình 12 tháng, phân tích Skill Gap và xuất bản Portfolio công khai kèm PDF & mã QR.",
+        "Phủ trọn 4 Nhóm ngành lớn · 14 Ngành · 59 Chuyên ngành — từ phân tích CV chuẩn ATS đến lộ trình 12 tháng, phân tích Skill Gap và xuất bản Portfolio song ngữ kèm PDF & QR.",
       bullets: [
-        "Chấm điểm ATS 0–100 và gợi ý tối ưu trong dưới 10 giây",
-        "Lộ trình 12 tháng tối thiểu 12 hành động thực chiến theo vai trò",
-        "4 mẫu Portfolio chuẩn ngành + file PDF A4 + QR Code song ngữ",
+        "Chấm điểm ATS 0–100 và gợi ý tối ưu đúng chuyên ngành trong dưới 10 giây",
+        "Lộ trình 12 tháng tối thiểu 12 hành động thực chiến hỗ trợ thăng tiến & chuyển ngành",
+        "Portfolio Tiếng Việt & Tiếng Anh tách biệt + file PDF A4 + QR Code",
       ],
       backHome: "← Về trang chủ",
     },
@@ -32,7 +32,8 @@ export const authDict = {
       fullNameLabel: "Họ và tên",
       fullNamePlaceholder: "Nguyễn Văn A",
       emailLabel: "Email",
-      userClassLabel: "Nhóm nghề nghiệp",
+      userClassLabel: "Nhóm ngành nghề (3 cấp độ)",
+      industryRequired: "Vui lòng chọn Nhóm ngành nghề (Cấp 1).",
       passwordLabel: "Mật khẩu",
       submit: "Tạo tài khoản miễn phí",
       submitting: "Đang khởi tạo tài khoản...",
@@ -66,13 +67,13 @@ export const authDict = {
   },
   en: {
     split: {
-      headline: "The AI career platform built for IT & Engineering professionals",
+      headline: "The cross-industry AI career platform powered by a 3-level taxonomy",
       subheadline:
-        "Go from ATS resume scoring to a 12-month roadmap, Skill Gap insights, and a live bilingual Portfolio with A4 PDF & QR Code.",
+        "Covering 4 Industry Groups · 14 Sectors · 59 Specializations — from ATS resume scoring to a 12-month roadmap, Skill Gap insights, and separate VI/EN Portfolios with A4 PDF & QR.",
       bullets: [
-        "ATS scoring (0–100) and actionable resume fixes in under 10 seconds",
-        "12-month career roadmap with 12+ role-specific deliverables",
-        "4 industry Portfolio templates + Bilingual A4 PDF & QR Code",
+        "Industry-calibrated ATS scoring (0–100) and actionable resume fixes under 10s",
+        "12-month career roadmap with 12+ deliverables for promotion or career pivots",
+        "Separate Vietnamese & English Portfolios + A4 PDF & QR Code",
       ],
       backHome: "← Back to home",
     },
@@ -95,7 +96,8 @@ export const authDict = {
       fullNameLabel: "Full Name",
       fullNamePlaceholder: "Alex Nguyen",
       emailLabel: "Email",
-      userClassLabel: "Career Track",
+      userClassLabel: "Career Industry (3 Levels)",
+      industryRequired: "Please select your Level 1 Industry Group.",
       passwordLabel: "Password",
       submit: "Create Free Account",
       submitting: "Creating account...",

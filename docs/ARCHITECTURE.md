@@ -85,10 +85,11 @@ Mọi lời gọi LLM trong toàn bộ hệ thống **bắt buộc** đi qua mod
 | `skill_gap_analysis` (Skill Gap Matrix & Priorities) | **Gemini** (`gemini-3.5-flash-lite`) | **Claude** (`claude-sonnet-4-20250514`) | `AI_REQUEST_TIMEOUT_SECONDS` |
 | `text_classification` (Role/Skill Classification, Intent Tagging) | **Ollama** (`llama3.2:3b`) | **Gemini** (`gemini-3.5-flash-lite`) | `3.0s` |
 
-   - **Cơ chế Fallback bắt buộc (SAD v1.1 + Tertiary Configured-Provider Fallback):**
+   - **Cơ chế Fallback bắt buộc (SAD v1.1 + Tertiary & Intra-Provider Resilience):**
      1. Khi model chính (ví dụ `GPT-5`) trả HTTP 429/5xx, timeout, hoặc JSON sai schema, Router tự động chuyển sang model dự phòng (`Claude`) và ghi `fallback_used = true` trong `ai_usage_logs`.
      2. Khi **cả Primary và Fallback đều chưa cấu hình API key** (`PROVIDER_NOT_CONFIGURED`), AI Gateway tự động chuyển tiếp sang **bất kỳ cloud provider nào đã có key** (`OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GEMINI_API_KEY`) để môi trường DEV/Cloud chỉ cần 1 key duy nhất (ví dụ `GEMINI_API_KEY` với `gemini-3.5-flash-lite`) vẫn chạy đủ 100% tính năng AI.
-     3. Nếu không có bất kỳ khóa AI nào được cấu hình, Gateway trả mã lỗi tường minh HTTP `503` (`code: "AI_PROVIDER_NOT_CONFIGURED"`).
+     3. Bên trong `GeminiProvider`, khi gặp lỗi quá tải tạm thời (`HTTP 429/500/502/503/504` hoặc timeout), hệ thống tự động thử tiếp chuỗi model dự phòng (`gemini-3.5-flash-lite` -> `gemini-flash-lite-latest` -> `gemini-3.5-flash`) trước khi trả lỗi.
+     4. Nếu không có bất kỳ khóa AI nào được cấu hình, Gateway trả mã lỗi tường minh HTTP `503` (`code: "AI_PROVIDER_NOT_CONFIGURED"`).
 
 3. **Output Validator:**
    - Parse strict JSON -> validate bằng Pydantic v2 schema (`model_validate`).
@@ -96,7 +97,7 @@ Mọi lời gọi LLM trong toàn bộ hệ thống **bắt buộc** đi qua mod
    - Ghi nhận vào bảng `ai_usage_logs` (`user_id`, `feature`, `provider`, `model`, `tokens`, `prompt_tokens`, `completion_tokens`, `cost`, `latency_ms`, `status`, `fallback_used`, `billing_month`).
 
 4. **Qdrant + BGE-M3 Vector Pipeline:**
-   - Collections trong Qdrant: `role_skill_benchmarks` (chuẩn kỹ năng cho 5 User Classes & các Target Roles), `resume_chunks` (ngữ nghĩa kinh nghiệm người dùng).
+   - Collections trong Qdrant: `role_skill_benchmarks` (chuẩn kỹ năng bao phủ đủ **4 Nhóm ngành lớn** trong `CAREER_TAXONOMY.md` và 5 User Classes MVP), `resume_chunks` (ngữ nghĩa kinh nghiệm người dùng).
    - Vector dimension: `1024` (BGE-M3), distance metric: `Cosine`.
    - Khi chạy Skill Gap, hệ thống embed kỹ năng từ Profile/CV bằng BGE-M3, truy vấn top-K benchmark từ Qdrant, đưa kết quả vào block `CONTEXT` của Prompt Builder để tránh AI bịa đặt kỹ năng.
 
@@ -117,6 +118,7 @@ CareerOS/
 │   ├── UI_UX_SPEC.md
 │   ├── ARCHITECTURE.md
 │   ├── PLAN.md
+│   ├── CAREER_TAXONOMY.md            # Cây ngành nghề chuẩn 3 cấp độ (4 -> 14 -> 59, VI/EN)
 │   └── UAT_AND_DR_RUNBOOK.md
 ├── infra/
 │   ├── docker-compose.dev.yml        # Postgres 16, Redis, Qdrant, Ollama, Backend, Celery, Frontend
@@ -156,15 +158,15 @@ CareerOS/
 │       ├── components/
 │       │   ├── providers.tsx         # I18nProvider + QueryClientProvider
 │       │   ├── ui/                   # Shadcn/UI primitives
-│       │   └── shared/               # DashboardShell, LanguageSwitcher, OutputLanguageSelector, LocalizedPageHeader, EmptyState, QuotaBanner, UpgradePaywallModal, AiProgressStepper
+│       │   └── shared/               # DashboardShell, UserAvatar, LanguageSwitcher, OutputLanguageSelector, LocalizedPageHeader, EmptyState, QuotaBanner, UpgradePaywallModal, AiProgressStepper
 │       ├── features/
 │       │   ├── auth/                 # components/, hooks/, schemas.ts, api.ts, session.ts
 │       │   ├── dashboard/            # CareerDashboard, DashboardKpiGrid, DashboardActivityPanels
 │       │   ├── marketing/            # LandingHomeContent, LandingNavbar, HeroPreviewCard, TargetRolesTabs, PricingSection
-│       │   ├── profile/
-│       │   ├── resume/
-│       │   ├── career/
-│       │   ├── portfolio/            # PortfolioBuilderWorkspace, PortfolioRenderer, PublicPortfolioView, QrCodeDialog
+│       │   ├── profile/              # ProfileBuilder, AvatarUploadCard, CareerTaxonomySelector, taxonomy.ts, PersonalInfoTab, ExperiencesTab, EducationsTab, SkillsTab, CertificationsTab
+│       │   ├── resume/               # ResumeAnalyzerWorkspace, ProfileCvGeneratorPanel, AtsCvPreviewCard, AnalysisResultsGrid, AtsScoreCard, ResumeUploadDropzone
+│       │   ├── career/               # CareerCoachWorkspace, RoadmapTimelineTab, SkillGapTab, CertificationsTab, presets.ts (4 industry groups)
+│       │   ├── portfolio/            # PortfolioBuilderWorkspace, PortfolioVersionTabs, PortfolioRenderer, PublicPortfolioView, QrCodeDialog
 │       │   └── subscription/
 │       ├── lib/
 │       │   ├── api-client.ts         # Fetch wrapper + Bearer JWT + Auto-Refresh
@@ -186,7 +188,10 @@ CareerOS/
     │       ├── 004_portfolio.py
     │       ├── 005_career.py
     │       ├── 006_subscription.py
-    │       └── 007_audit.py
+    │       ├── 007_audit.py
+    │       ├── 008_profile_avatar.py
+    │       ├── 009_career_taxonomy.py
+    │       └── 010_portfolio_language.py
     ├── app/
     │   ├── main.py                   # FastAPI app, routers, CORS, Sentry, Prometheus
     │   ├── core/
@@ -195,14 +200,14 @@ CareerOS/
     │   │   ├── i18n.py               # OutputLanguage (vi|en) & LLM language constraints
     │   │   ├── security.py           # Supabase ES256 JWKS + HS256 JWT validation & RBAC
     │   │   ├── rate_limit.py         # Redis/Upstash sliding-window rate limiter (dev-safe)
-    │   │   ├── storage.py            # Cloudflare R2 S3 client + dev-only .local_storage/ fallback
+    │   │   ├── storage.py            # Cloudflare R2 S3 client (upload/download/delete) + dev-only .local_storage/ fallback
     │   │   ├── vector.py             # Qdrant + BGE-M3 client
     │   │   ├── celery_app.py         # Celery + Redis config
     │   │   └── exceptions.py         # Standardized error handlers (incl. 503 DATABASE_UNAVAILABLE)
     │   └── modules/
     │       ├── auth/                 # router.py, service.py, schemas.py, models.py
-    │       ├── profile/              # router.py, service.py, schemas.py, models.py
-    │       ├── resume/               # router.py, service.py, schemas.py, models.py, parser.py
+    │       ├── profile/              # router.py, service.py, schemas.py, models.py, avatar.py, taxonomy.py (3-level tree 4->14->59)
+    │       ├── resume/               # router.py, service.py, schemas.py, models.py, parser.py, cv_builder.py (Zero-Hallucination & Zero-Mixed-Language PDF/DOCX)
     │       ├── career/               # router.py, service.py, schemas.py, models.py
     │       ├── portfolio/            # router.py, service.py, schemas.py, models.py, pdf_qr.py (fpdf2 + qrcode)
     │       ├── subscription/         # router.py, service.py, schemas.py, models.py, quota.py, tasks.py, gateways/ (vnpay.py, momo.py)
@@ -235,11 +240,11 @@ Response thành công trả JSON envelope `{ "data": ..., "meta": { "request_id"
 | `POST /api/v1/auth/reset-password` | Supporting | Reset Token | `200`, `400`, `401` |
 
 - **`POST /api/v1/auth/register`**
-  - Request: `{ "email": "dev@example.com", "password": "StrongPassword1!", "full_name": "Nguyen Van A", "user_class": "engineer" }`
-  - Response `201`: `{ "data": { "user_id": "uuid", "email": "dev@example.com", "email_verified": false, "message": "Verification email sent" } }`
+  - Request: `{ "email": "dev@example.com", "password": "StrongPassword1!", "full_name": "Nguyen Van A", "industry_group_code": "tech-data", "industry_sector_code": "it-software", "specialization_code": "software-development", "user_class": "engineer" }` (`user_class` tùy chọn, tự suy diễn tương thích ngược qua `derive_legacy_user_class` nếu bỏ trống; 3 mã taxonomy được kiểm định phân cấp bằng `validate_taxonomy_codes`, khởi tạo thẳng vào `user_profiles` & Supabase `user_metadata`)
+  - Response `201`: `{ "data": { "user_id": "uuid", "email": "dev@example.com", "email_verified": false, "message": "Verification email sent", "industry_group_code": "tech-data", "industry_sector_code": "it-software", "specialization_code": "software-development" } }`
 - **`POST /api/v1/auth/login`**
   - Request: `{ "email": "dev@example.com", "password": "StrongPassword1!" }`
-  - Response `200`: `{ "data": { "access_token": "jwt...", "refresh_token": "rt...", "token_type": "bearer", "expires_in": 3600, "user": { "id": "uuid", "email": "...", "full_name": "...", "user_class": "engineer", "plan": "free" } } }`
+  - Response `200`: `{ "data": { "access_token": "jwt...", "refresh_token": "rt...", "token_type": "bearer", "expires_in": 3600, "user": { "id": "uuid", "email": "...", "full_name": "...", "user_class": "engineer", "plan": "free", "industry_group_code": "tech-data", "industry_sector_code": "it-software", "specialization_code": "software-development" } } }`
 - **`POST /api/v1/auth/refresh`**
   - Request: `{ "refresh_token": "rt..." }` (hoặc đọc từ HttpOnly Cookie)
   - Response `200`: `{ "data": { "access_token": "jwt_new...", "refresh_token": "rt_new...", "expires_in": 3600 } }`
@@ -253,6 +258,9 @@ Response thành công trả JSON envelope `{ "data": ..., "meta": { "request_id"
 | :--- | :--- | :--- | :--- |
 | `GET /api/v1/users/profile` | Core OpenAPI v1.0 | Bearer JWT | `200`, `401`, `404` |
 | `PUT /api/v1/users/profile` | Core OpenAPI v1.0 | Bearer JWT | `200`, `400`, `401`, `422` |
+| `GET /api/v1/users/career-taxonomy` | Supporting (Taxonomy) | Public | `200` |
+| `POST /api/v1/users/profile/avatar` | Supporting (Avatar) | Bearer JWT (`multipart/form-data`, ≤ 5MB JPG/PNG/WebP) | `200`, `400`, `401`, `413`, `422` |
+| `DELETE /api/v1/users/profile/avatar` | Supporting (Avatar) | Bearer JWT | `200`, `401` |
 
 - **`GET /api/v1/users/profile` & `PUT /api/v1/users/profile`**
   - Request (`PUT`) / Response `data` (`GET` & `PUT`):
@@ -267,6 +275,10 @@ Response thành công trả JSON envelope `{ "data": ..., "meta": { "request_id"
       "bio": "5 years supporting enterprise Linux and Windows infrastructure.",
       "linkedin_url": "https://linkedin.com/in/nguyenvana",
       "github_url": "https://github.com/nguyenvana",
+      "avatar_url": "https://cdn.careeros.ai/avatars/uuid/avatar.png",
+      "industry_group_code": "tech-data",
+      "industry_sector_code": "it-software",
+      "specialization_code": "systems-administration",
       "experiences": [
         { "id": "uuid-optional", "company": "ABC Tech", "position": "IT Support", "start_date": "2022-01-01", "end_date": null, "is_current": true, "description": "Managed 300+ endpoints and AD." }
       ],
@@ -289,6 +301,7 @@ Response thành công trả JSON envelope `{ "data": ..., "meta": { "request_id"
 | :--- | :--- | :--- | :--- |
 | `POST /api/v1/resume/upload` | Core OpenAPI v1.0 | Bearer JWT | `201`, `400`, `401`, `413`, `422` |
 | `POST /api/v1/resume/analyze` | Core OpenAPI v1.0 | Bearer JWT + AI Quota | `200`, `401`, `402`, `404`, `422`, `429`, `503` |
+| `POST /api/v1/resume/generate-from-profile` | Supporting (ATS CV Builder) | Bearer JWT + AI Quota | `201`, `401`, `402`, `422`, `429`, `503` |
 | `GET /api/v1/resume` | Supporting | Bearer JWT | `200`, `401` |
 | `GET /api/v1/resume/{resume_id}` | Supporting | Bearer JWT | `200`, `401`, `404` |
 
@@ -316,6 +329,10 @@ Response thành công trả JSON envelope `{ "data": ..., "meta": { "request_id"
       }
     }
     ```
+- **`POST /api/v1/resume/generate-from-profile`**
+  - Request: `{ "target_role": "IT Manager", "language": "vi" | "en", "include_avatar": false }` (mặc định `language = "vi"`, `include_avatar = false` theo chuẩn ATS quốc tế; trả `422 PROFILE_DATA_INSUFFICIENT` nếu hồ sơ chưa có dữ liệu)
+  - Engine chống ảo giác 3 lớp + **Zero Mixed-Language Repair Gate** (`backend/app/modules/resume/cv_builder.py`): khóa cứng ngày tháng/liên hệ từ DB theo `source_index`, neo kỹ năng theo `source_index` (`GeneratedCVSkillItemDraft`) để AI dịch chuẩn 100% `VI|EN` mà vẫn chặn kỹ năng bịa đặt + tự khử trùng lặp, quét loại bỏ số liệu ảo không có trong hồ sơ, tự động phát hiện (`find_mixed_language_leaks`) & dịch sửa (`LanguageRepairLLMOutput` + `apply_language_repairs`) mọi ký tự/câu rò rỉ ngôn ngữ, xuất đồng thời **PDF A4 1 cột căn lề trái (`fpdf2`, `align="L"`)** + **Word `.docx` (`python-docx`)** lưu lên R2 (hoặc `.local_storage/` ở dev) và tạo bản ghi `resumes` (`parse_status = "parsed"`) để chấm điểm ATS ngay.
+  - Response `201`: `{ "data": { "resume_id": "uuid", "file_name": "CV_ATS_..._VI.pdf", "pdf_url": "...", "docx_url": "...", "language": "vi", "include_avatar": false, "cv_document": {...}, "ats_checklist": [...], "grounding_report": { "strict_grounding_passed": true, "verified_facts_count": 12, "filtered_unverified_skills": [], "unverified_numbers_detected": [], "omitted_empty_sections": [], "language_purity_passed": true, "repaired_mixed_language_fields": [] }, "model_used": "...", "latency_ms": 2100 } }`
 
 ### 4.4 Career Coach Module (`SF-04`)
 
@@ -327,7 +344,7 @@ Response thành công trả JSON envelope `{ "data": ..., "meta": { "request_id"
 | `PATCH /api/v1/career/roadmap/{roadmap_id}/milestones` | Supporting | Bearer JWT | `200`, `400`, `401`, `404` |
 
 - **`POST /api/v1/career/roadmap`**
-  - Request: `{ "current_role": "IT Support", "target_role": "Cloud Security Engineer", "resume_id": "uuid-optional", "language": "vi" | "en" }` (`language` mặc định `"vi"`)
+  - Request: `{ "current_role": "IT Support", "target_role": "Cloud Security Engineer", "resume_id": "uuid-optional", "language": "vi" | "en", "industry_group_code": "tech-data", "industry_sector_code": "cybersecurity-fintech", "specialization_code": "information-security" }` (`language` mặc định `"vi"`; 3 mã ngành nghề tùy chọn, tự lấy từ `user_profiles` nếu bỏ trống, kiểm định hợp lệ phân cấp 3 cấp)
   - Response `200` (< 10s):
     ```json
     {
@@ -348,7 +365,7 @@ Response thành công trả JSON envelope `{ "data": ..., "meta": { "request_id"
     ```
     *(Ràng buộc Validator: `roadmap.length >= 12`)*
 - **`POST /api/v1/career/skill-gap`**
-  - Request: `{ "current_role": "IT Support", "target_role": "Cloud Security Engineer", "current_skills": ["Linux", "TCP/IP"], "language": "vi" | "en" }` (`language` mặc định `"vi"`)
+  - Request: `{ "current_role": "IT Support", "target_role": "Cloud Security Engineer", "current_skills": ["Linux", "TCP/IP"], "language": "vi" | "en", "industry_group_code": "tech-data", "industry_sector_code": "cybersecurity-fintech", "specialization_code": "information-security" }` (`language` mặc định `"vi"`; 3 mã ngành nghề tùy chọn)
   - Response `200` (< 10s):
     ```json
     {
@@ -376,24 +393,25 @@ Response thành công trả JSON envelope `{ "data": ..., "meta": { "request_id"
 | `GET /api/v1/portfolio/public/{slug}` | Supporting | Public | `200`, `404` |
 
 - **`POST /api/v1/portfolio/generate`**
-  - Request: `{ "template": "it_professional" | "data_analyst" | "engineer" | "manager", "slug": "nguyen-van-a", "resume_id": "uuid-optional", "language": "vi" | "en" }` (`language` mặc định `"vi"`)
-  - Response `201` (khớp 100% khóa `portfolio_url`, `pdf_url`, `qr_url` từ OpenAPI v1.0; `content.language` lưu ngôn ngữ xuất bản trong JSONB và áp dụng đồng bộ cho PDF A4):
+  - Request: `{ "template": "it_professional" | "data_analyst" | "engineer" | "manager", "slug": "nguyen-van-a-vi", "resume_id": "uuid-optional", "language": "vi" | "en" }` (`language` mặc định `"vi"`; nếu bỏ trống `slug`, backend tự sinh `{base}-vi` / `{base}-en` và upsert độc lập theo `(user_id, language)` — không ghi đè phiên bản ngôn ngữ kia; trả `409 SLUG_ALREADY_TAKEN` nếu cố dùng trùng slug của phiên bản còn lại).
+  - Response `201` (khớp 100% khóa `portfolio_url`, `pdf_url`, `qr_url` từ OpenAPI v1.0; `content` chứa toàn bộ dữ liệu đã bản địa hóa 100% bao gồm `localized_location`, `experiences`, `educations`, `certifications` với luật **Zero Mixed-Language** áp dụng đồng bộ cho Web & PDF A4):
     ```json
     {
       "data": {
         "portfolio_id": "uuid",
+        "language": "en",
         "template": "engineer",
-        "slug": "nguyen-van-a",
-        "portfolio_url": "https://careeros.ai/p/nguyen-van-a",
-        "pdf_url": "https://cdn.careeros.ai/portfolios/uuid/portfolio.pdf",
-        "qr_url": "https://cdn.careeros.ai/portfolios/uuid/qr.png",
-        "content": { "hero_title": "...", "about": "...", "highlights": [], "projects": [], "language": "vi" },
+        "slug": "nguyen-van-a-en",
+        "portfolio_url": "https://careeros.ai/p/nguyen-van-a-en",
+        "pdf_url": "https://cdn.careeros.ai/portfolios/uuid/portfolio-en.pdf",
+        "qr_url": "https://cdn.careeros.ai/portfolios/uuid/qr-en.png",
+        "content": { "hero_title": "...", "localized_location": "Ho Chi Minh City, Vietnam", "about": "...", "highlights": [], "projects": [], "experiences": [], "educations": [], "certifications": [], "language": "en" },
         "is_published": true,
         "model_used": "claude"
       }
     }
     ```
-  *(Lưu ý môi trường DEV: khi `APP_ENV=development` và chưa cấu hình khóa Cloudflare R2, tệp CV/PDF/QR được lưu cục bộ tại `backend/.local_storage/` (gitignored) và phục vụ qua `/api/v1/local-assets/*`; trên UAT/PROD bắt buộc cấu hình R2, nếu thiếu trả `503 STORAGE_NOT_CONFIGURED`.)*
+  *(Lưu ý môi trường DEV: khi `APP_ENV=development` và chưa cấu hình khóa Cloudflare R2, tệp CV/Avatar/PDF/QR được lưu cục bộ tại `backend/.local_storage/` (gitignored) và phục vụ qua `/api/v1/local-assets/*`; trên UAT/PROD bắt buộc cấu hình R2, nếu thiếu trả `503 STORAGE_NOT_CONFIGURED`. `GET /api/v1/portfolio/public/{slug}` trả về `avatar_url`, `language`, và `alternate_slugs` (vd `{"vi": "...-vi", "en": "...-en"}`) để trang công khai liên kết chéo giữa 2 phiên bản ngôn ngữ thật; `generate_portfolio_pdf` xuất PDF A4 đơn ngữ 100% từ `content` kèm nhúng ảnh đại diện ở Header.)*
 
 ### 4.6 Subscription Management Module (`SF-06`)
 
@@ -420,8 +438,8 @@ Response thành công trả JSON envelope `{ "data": ..., "meta": { "request_id"
 - **Semi-structured Data:** `JSONB` kèm `GIN` index khi cần tìm kiếm.
 - **Đồng bộ tên cột gốc DDD v1.0:** Giữ nguyên 100% các cột định nghĩa trong `04_DDD_CareerOS_AI_v1.0.md` và mở rộng các cột bổ trợ phục vụ thực thi production.
 
-### 5.2 Thứ tự Migration Alembic bắt buộc (7 bước)
-`001_users` -> `002_profiles` -> `003_resume` -> `004_portfolio` -> `005_career` -> `006_subscription` -> `007_audit`
+### 5.2 Thứ tự Migration Alembic bắt buộc (10 bước)
+`001_users` -> `002_profiles` -> `003_resume` -> `004_portfolio` -> `005_career` -> `006_subscription` -> `007_audit` -> `008_profile_avatar` -> `009_career_taxonomy` -> `010_portfolio_language`
 
 ### 5.3 Chi tiết Schema 16 bảng
 
@@ -431,8 +449,9 @@ Response thành công trả JSON envelope `{ "data": ..., "meta": { "request_id"
    - Indexes: `idx_users_email`, `idx_users_supabase_uid`.
 
 #### Migration `002_profiles`
-2. **`user_profiles`**
-   - `id UUID PK`, `user_id UUID UNIQUE NOT NULL FK -> users(id) ON DELETE CASCADE`, `title VARCHAR(200)`, `current_role VARCHAR(120)`, `target_role VARCHAR(120)`, `location VARCHAR(120)`, `bio TEXT`, `linkedin_url VARCHAR(500)`, `github_url VARCHAR(500)`, `completeness_score SMALLINT NOT NULL DEFAULT 0`, `created_at TIMESTAMPTZ NOT NULL`, `updated_at TIMESTAMPTZ NOT NULL`.
+2. **`user_profiles`** *(mở rộng ảnh đại diện tại `008_profile_avatar` & cây ngành nghề 3 cấp tại `009_career_taxonomy`)*
+   - `id UUID PK`, `user_id UUID UNIQUE NOT NULL FK -> users(id) ON DELETE CASCADE`, `title VARCHAR(200)`, `current_role VARCHAR(120)`, `target_role VARCHAR(120)`, `location VARCHAR(120)`, `bio TEXT`, `linkedin_url VARCHAR(500)`, `github_url VARCHAR(500)`, `avatar_url VARCHAR(500)`, `avatar_object_key VARCHAR(500)`, `industry_group_code VARCHAR(64)`, `industry_sector_code VARCHAR(64)`, `specialization_code VARCHAR(64)`, `completeness_score SMALLINT NOT NULL DEFAULT 0`, `created_at TIMESTAMPTZ NOT NULL`, `updated_at TIMESTAMPTZ NOT NULL`.
+   - Partial Index: `idx_user_profiles_taxonomy (industry_group_code, industry_sector_code, specialization_code) WHERE specialization_code IS NOT NULL`.
 3. **`experiences`**
    - `id UUID PK`, `user_id UUID NOT NULL FK -> users(id) ON DELETE CASCADE`, `company VARCHAR(150) NOT NULL`, `position VARCHAR(150) NOT NULL`, `start_date DATE NOT NULL`, `end_date DATE`, `is_current BOOLEAN NOT NULL DEFAULT FALSE`, `description TEXT`, `sort_order SMALLINT NOT NULL DEFAULT 0`, `created_at TIMESTAMPTZ NOT NULL`, `updated_at TIMESTAMPTZ NOT NULL`.
    - Index: `idx_experiences_user_id (user_id, start_date DESC)`.
@@ -457,10 +476,10 @@ Response thành công trả JSON envelope `{ "data": ..., "meta": { "request_id"
    - `id UUID PK`, `resume_id UUID NOT NULL FK -> resumes(id) ON DELETE CASCADE`, `user_id UUID NOT NULL FK -> users(id) ON DELETE CASCADE`, `target_role VARCHAR(120)`, `ats_score SMALLINT NOT NULL CHECK (ats_score BETWEEN 0 AND 100)`, `score_breakdown JSONB NOT NULL`, `summary TEXT NOT NULL`, `extracted_skills JSONB NOT NULL DEFAULT '[]'`, `strengths JSONB NOT NULL DEFAULT '[]'`, `weaknesses JSONB NOT NULL DEFAULT '[]'`, `recommendations JSONB NOT NULL DEFAULT '[]'`, `model_used VARCHAR(64) NOT NULL`, `created_at TIMESTAMPTZ NOT NULL`.
    - Indexes: `idx_resume_analysis_resume_id`, `idx_resume_analysis_user_created (user_id, created_at DESC)`.
 
-#### Migration `004_portfolio`
+#### Migration `004_portfolio` *(mở rộng tách biệt VI/EN tại `010_portfolio_language`)*
 10. **`portfolios`**
-    - `id UUID PK`, `user_id UUID NOT NULL FK -> users(id) ON DELETE CASCADE`, `resume_id UUID FK -> resumes(id) ON DELETE SET NULL`, `template VARCHAR(32) NOT NULL` (`it_professional` | `data_analyst` | `engineer` | `manager`), `slug VARCHAR(120) UNIQUE NOT NULL`, `portfolio_url VARCHAR(500) NOT NULL`, `pdf_url VARCHAR(500)`, `qr_url VARCHAR(500)`, `content JSONB NOT NULL`, `is_published BOOLEAN NOT NULL DEFAULT TRUE`, `model_used VARCHAR(64) NOT NULL`, `created_at TIMESTAMPTZ NOT NULL`, `updated_at TIMESTAMPTZ NOT NULL`, `deleted_at TIMESTAMPTZ`.
-    - Indexes: `idx_portfolios_slug` (UNIQUE), `idx_portfolios_user_id`.
+    - `id UUID PK`, `user_id UUID NOT NULL FK -> users(id) ON DELETE CASCADE`, `resume_id UUID FK -> resumes(id) ON DELETE SET NULL`, `language VARCHAR(8) NOT NULL DEFAULT 'vi' CHECK (language IN ('vi', 'en'))`, `template VARCHAR(32) NOT NULL` (`it_professional` | `data_analyst` | `engineer` | `manager`), `slug VARCHAR(120) UNIQUE NOT NULL`, `portfolio_url VARCHAR(500) NOT NULL`, `pdf_url VARCHAR(500)`, `qr_url VARCHAR(500)`, `content JSONB NOT NULL`, `is_published BOOLEAN NOT NULL DEFAULT TRUE`, `model_used VARCHAR(64) NOT NULL`, `created_at TIMESTAMPTZ NOT NULL`, `updated_at TIMESTAMPTZ NOT NULL`, `deleted_at TIMESTAMPTZ`.
+    - Indexes: `idx_portfolios_slug` (UNIQUE), `idx_portfolios_user_id`, `uq_portfolios_user_language (user_id, language) WHERE deleted_at IS NULL` (UNIQUE).
 
 #### Migration `005_career`
 11. **`career_roadmaps`**
@@ -499,14 +518,14 @@ Response thành công trả JSON envelope `{ "data": ..., "meta": { "request_id"
   - General API: `120 req / phút / user`.
   - AI endpoints: `10 req / phút / user` (fair-use ngay cả với Premium).
   - Tự động hỗ trợ `rediss://` (Upstash TLS) và bỏ qua an toàn khi Redis offline ở môi trường `development`.
-- **Input & File Security:** Validate 100% đầu vào bằng **Zod** (Frontend) và **Pydantic v2** (Backend); kiểm tra magic bytes của file PDF/DOCX trước khi lưu R2; tạo tên file UUID ngẫu nhiên trên R2 và kiểm tra `Path.is_relative_to()` cho local dev fallback để chống Path Traversal.
+- **Input & File Security:** Validate 100% đầu vào bằng **Zod** (Frontend) và **Pydantic v2** (Backend); kiểm tra magic bytes của file PDF/DOCX trước khi lưu R2; xác thực ảnh đại diện bằng `Pillow` (`verify()` chỉ cho phép JPEG/PNG/WebP ≤ 5MB, từ chối SVG/HTML trả `422`, cắt vuông `512×512` và loại bỏ toàn bộ EXIF/GPS); tạo tên file UUID ngẫu nhiên trên R2 và kiểm tra `Path.is_relative_to()` cho local dev fallback để chống Path Traversal.
 - **Transport & Headers:** Bắt buộc **TLS 1.3** (Cloudflare Full Strict); cấu hình CORS whitelist đúng domain frontend; Security Headers (`HSTS`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `CSP`).
 - **Payment Integrity:** Xác thực chữ ký HMAC-SHA512 (VNPay) / HMAC-SHA256 (MoMo), xác minh đúng số tiền `99000` VND, dùng `idempotency_key` + `SELECT ... FOR UPDATE` chống cộng trùng, Celery retry tối đa 5 lần với exponential backoff khi đồng bộ hóa đơn bị lỗi mạng, ghi log 100% vào `audit_logs`.
 
 ### 6.2 Môi trường triển khai, Backup, Rollback & DR (Runbook v1.0)
 - **Môi trường:**
   - `DEV (Cách A — Docker Compose)`: Local **Docker Compose** (đầy đủ Postgres 16, Redis, Qdrant, Ollama, Backend, Celery, Frontend).
-  - `DEV (Cách B — Cloud-Dev không cần Docker)`: Chạy trực tiếp `uvicorn` + `next dev` kết nối **Supabase Cloud** (`ap-southeast-1`, IPv4 Session Pooler + ES256 JWKS + RLS), ít nhất 1 AI key (vd: `GEMINI_API_KEY` dùng `gemini-3.5-flash-lite`) và dev storage fallback `.local_storage/`.
+  - `DEV (Cách B — Cloud-Dev không cần Docker)`: Chạy trực tiếp `uvicorn` + `next dev` kết nối **Supabase Cloud** (`ap-southeast-1`, IPv4 Session Pooler + ES256 JWKS + RLS), ít nhất 1 AI key (vd: `GEMINI_API_KEY` dùng `gemini-3.5-flash-lite` + retry `503/429`), cờ `AI_QUOTA_ENFORCED=false` (chỉ có hiệu lực khi `APP_ENV=development` để test AI không giới hạn; UAT/PROD luôn bật bắt buộc) và dev storage fallback `.local_storage/`.
   - `UAT`: **Hetzner VPS** (Staging) tách biệt DB & VNPay/MoMo Sandbox.
   - `PROD`: **Cloudflare CDN + Hetzner VPS + PostgreSQL 16 + Redis + Qdrant + Cloudflare R2**.
 - **CI/CD (GitHub Actions):** `Feature Branch -> Pull Request -> Code Review & Automated CI (Lint, Typecheck, Pytest, Migration check) -> Merge to main -> Build & Push Docker Image (commit SHA tag) -> SSH Rolling Deploy to Hetzner VPS`.

@@ -63,9 +63,10 @@ Hỗ trợ mặc định **Light Mode** sạch sẽ cho công việc và tùy ch
   - **App Shell (Authenticated):** Fixed Left Sidebar `260px` trên desktop (`lg:w-[260px]`), Collapsible Sheet Drawer trên `< 1024px`, Topbar cao `64px` (`h-16`), Main Content `max-w-7xl mx-auto p-4 md:p-6 lg:p-8`.
 - **Breakpoints:** `sm: 640px`, `md: 768px`, `lg: 1024px`, `xl: 1280px`, `2xl: 1536px`.
 
-### 2.4 Quy chuẩn Song ngữ (`VI | EN` Localization System)
+### 2.4 Quy chuẩn Song ngữ (`VI | EN`) & Ảnh đại diện (`UserAvatar`)
 - **Global `LanguageSwitcher` (`VI | EN`):** Hiển thị dạng segmented toggle tại `LandingNavbar`, `AuthSplitShell`, `DashboardShell` (Topbar desktop & Mobile Drawer) và `PublicPortfolioView` (`/p/[slug]`). Lưu trạng thái đồng thời vào cookie `careeros_locale` (đọc SSR tại `app/layout.tsx`) và `localStorage`.
 - **Per-Feature `OutputLanguageSelector`:** Bộ chọn radio 2 cột (`🇻🇳 Tiếng Việt (VI)` | `🇬🇧 English (EN)`) mặc định theo ngôn ngữ giao diện nhưng cho phép người dùng chọn độc lập cho từng lần **Phân tích CV** (`/resume`), **Tạo Career Roadmap & Skill Gap** (`/career`), và **Xuất bản Portfolio Website + PDF A4** (`/portfolio`).
+- **Unified `UserAvatar` Component:** Component hình tròn đa kích cỡ (`xs | sm | md | lg | xl`, tự fallback về chữ cái đầu họ tên khi chưa có ảnh) hiển thị đồng bộ trên **App Shell Topbar**, **Career Dashboard**, **User Profile (`/profile`)**, **AI Resume Analyzer / Báo cáo CV (`/resume`)**, **AI Portfolio (`/portfolio`)**, **Public Page (`/p/[slug]`)** và được nhúng trực tiếp vào **PDF Portfolio A4**.
 
 ---
 
@@ -74,10 +75,10 @@ Hỗ trợ mặc định **Light Mode** sạch sẽ cho công việc và tùy ch
 ### 3.1 Landing Page (`/`)
 - **Navbar Sticky:** Logo CareerOS AI, anchor links (`Tính năng` / `Features`, `Đối tượng` / `Who It's For`, `Bảng giá` / `Pricing`), bộ chuyển ngôn ngữ `LanguageSwitcher` (`VI | EN`), nút `Đăng nhập` / `Sign In` (Ghost) & `Dùng thử miễn phí` / `Start Free` (Primary).
 - **Hero Section (2 cột desktop):**
-  - Trái: Badge `"AI Career Platform cho nhân sự IT & Engineering"`, H1 giá trị cốt lõi, mô tả ngắn, 2 CTA (`Phân tích CV miễn phí` + `Xem mẫu Portfolio`), social proof (5 lượt AI miễn phí, không cần thẻ).
+  - Trái: Badge `"Nền tảng AI Career đa ngành · 4 Nhóm ngành · 14 Ngành · 59 Chuyên ngành"`, H1 giá trị cốt lõi, mô tả ngắn đa ngành, 2 CTA (`Phân tích CV miễn phí` + `Xem gói Premium 99k`), social proof (5 lượt AI miễn phí, không cần thẻ).
   - Phải: Interactive Preview Card mô phỏng ATS Score `86/100` + Mini 12-Month Roadmap.
 - **4-Step Workflow Strip:** `1. Upload Resume` -> `2. AI Analysis (<10s)` -> `3. 12-Month Roadmap` -> `4. Portfolio + PDF + QR`.
-- **Target Roles Tabs (Shadcn `Tabs`):** 5 tab tương ứng 5 User Classes (`IT Support`, `OT Engineer`, `Data Analyst`, `Engineer`, `IT Manager`) hiển thị bài toán và đầu ra mẫu cho từng vai trò.
+- **Target Roles Tabs (`TargetRolesTabs`):** 4 tab tương ứng **4 Nhóm ngành chuẩn** (`Công nghệ & Dữ liệu`, `Kinh doanh, Marketing & Chuỗi cung ứng`, `Kỹ thuật, Sản xuất & Xây dựng`, `Sức khỏe, Giáo dục & Dịch vụ`) hiển thị số lượng ngành/chuyên ngành, bài toán và đầu ra mẫu cho từng nhóm ngành.
 - **Pricing Section:** 2 Card đối sánh **Free (0 VNĐ — 5 AI requests/tháng)** và **Premium (99.000 VNĐ/tháng — Không giới hạn, thanh toán VNPay/MoMo)** có nhãn `Phổ biến nhất`.
 - **Footer:** Thông tin sản phẩm, Điều khoản, Bảo mật, liên hệ hỗ trợ.
 
@@ -86,39 +87,46 @@ Hỗ trợ mặc định **Light Mode** sạch sẽ cho công việc và tùy ch
 - **Components Shadcn/UI:** `Card`, `Form`, `Input`, `Button`, `Alert`, `Label`.
 - **Chi tiết từng trang:**
   - **Login:** Email, Password (có nút toggle ẩn/hiện icon `Eye`/`EyeOff`), link `Quên mật khẩu?`, nút `Đăng nhập`, link chuyển sang Đăng ký.
-  - **Register:** Họ tên, Email, Nhóm nghề nghiệp (Select 5 User Classes), Mật khẩu + thanh đo độ mạnh mật khẩu real-time, nút `Tạo tài khoản`.
-  - **Verify Email:** Icon `MailCheck`, hiển thị địa chỉ email vừa đăng ký, nút `Gửi lại email xác thực` có đếm ngược 60s, link quay lại đăng nhập.
+  - **Register:** Họ tên, Email, **Bộ chọn Cây ngành nghề chuẩn 3 cấp độ (`CareerTaxonomySelector layout="stacked"`: bắt buộc Cấp 1 Nhóm ngành lớn, Cấp 2 Ngành & Cấp 3 Chuyên ngành phụ thuộc theo nhánh — thay thế hoàn toàn dropdown 5 nhóm IT cũ)**, Mật khẩu + thanh đo độ mạnh mật khẩu real-time, nút `Tạo tài khoản miễn phí`.
+  - **Verify Email:** Icon `MailCheck`, hiển thị badge ngành nghề 3 cấp độ vừa đăng ký (nếu có), địa chỉ email vừa đăng ký, nút `Gửi lại email xác thực` có đếm ngược 60s, link quay lại đăng nhập.
   - **Forgot / Reset Password:** Bước 1 nhập email nhận link; Bước 2 (từ token email) nhập mật khẩu mới + xác nhận mật khẩu.
 
 ### 3.3 Career Dashboard (`/dashboard`)
-- **Header:** Lời chào cá nhân hóa (`Xin chào, {full_name}` / `Welcome back, {full_name}`), nút hành động nhanh `Phân tích CV mới` / `Analyze New CV` (`Upload` icon). Kết nối đồng thời 5 query dữ liệu thực (`profile`, `subscription`, `resumes`, `career`, `portfolios`).
+- **Header:** Ảnh đại diện `<UserAvatar size="lg" />` (bấm để mở `/profile`) đặt cạnh lời chào cá nhân hóa (`Xin chào, {full_name}` / `Welcome back, {full_name}`), badge phân cấp ngành nghề 3 cấp (`Cấp 1 / Cấp 2 / Cấp 3`, nếu đã chọn) và nút hành động nhanh `Phân tích CV mới` / `Analyze New CV` (`Upload` icon). Topbar của `DashboardShell` hiển thị `<UserAvatar size="xs" />` kèm tên người dùng cạnh nút `VI | EN`. Kết nối đồng thời 5 query dữ liệu thực (`profile`, `subscription`, `resumes`, `career`, `portfolios`).
 - **KPI Overview Grid (`DashboardKpiGrid` — 4 cột desktop, 2 cột tablet, 1 cột mobile):**
   1. **Latest ATS Score:** Điểm số font mono thực tế từ bản phân tích CV gần nhất (`82/100`, đổi màu xanh `≥75`, vàng `≥50`, đỏ `<50`), tên file CV + link xem chi tiết `/resume`.
-  2. **AI Quota tháng này:** Hiển thị số lượt **đã dùng** đồng nhất với `QuotaBanner` (`Đã dùng X/5` kèm chú thích `Còn lại Y lượt`; thanh màu đỏ `100%` khi hết `5/5` lượt Free; hoặc `∞` + Badge tím `Premium` khi nâng cấp). Tự động invalidate và cập nhật ngay sau mỗi lượt AI thành công.
+  2. **AI Quota tháng này:** Hiển thị số lượt **đã dùng** đồng nhất với `QuotaBanner` (`Đã dùng X/5` kèm chú thích `Còn lại Y lượt`; thanh màu đỏ `100%` khi hết `5/5` lượt Free; `∞` + Badge tím `Premium` khi nâng cấp; hoặc `∞` + Badge xanh `Dev Unlimited` khi tắt quota ở môi trường `development` bằng `AI_QUOTA_ENFORCED=false`). Tự động invalidate và cập nhật ngay sau mỗi lượt AI thành công.
   3. **Career Roadmap Progress:** Số hành động đã hoàn thành thực tế (`completed/total`), `Current Role → Target Role`, badge `Readiness %` (khi có Skill Gap) hoặc `Đã khởi tạo` + link mở `/career`.
-  4. **Portfolio Status:** Badge `Đã xuất bản` (xanh) / `Bản nháp` / `Chưa xuất bản`, link mở thẳng Public URL `/p/{slug}` và link quản lý `/portfolio`.
+  4. **Portfolio Status:** Badge `Đã xuất bản` (xanh) / `Bản nháp` / `Chưa xuất bản` kèm badge phiên bản ngôn ngữ đã xuất bản (`VI` / `EN`), ưu tiên liên kết mở thẳng Public URL `/p/{slug}` khớp ngôn ngữ giao diện và link quản lý `/portfolio`.
 - **Quick Start Checklist:** 4 bước tiến trình tự động đánh dấu tick xanh theo dữ liệu thực (Đã chấm điểm ATS -> Hồ sơ ≥ 60% -> Đã tạo Roadmap/Skill Gap -> Đã xuất bản Portfolio).
 - **Recent Activity & History (`DashboardActivityPanels` — 2 cột):** Hiển thị tối đa 4 CV đã tải/chấm điểm gần nhất và 4 hành động sắp tới của Career Roadmap 12 tháng (chỉ hiện `EmptyState` khi thực sự chưa có dữ liệu).
 - **Bottom Portfolio CTA:** Khi đã xuất bản Portfolio, hiển thị trực tiếp đường dẫn `/p/{slug}` kèm nút `Xem Portfolio` & `Chỉnh sửa Portfolio`.
 
 ### 3.4 User Profile Builder (`/profile`)
+- **Avatar Upload Card (`AvatarUploadCard`):** Đặt ở đầu trang `/profile` hiển thị `<UserAvatar size="xl" />`, nút `Tải ảnh đại diện` / `Đổi ảnh đại diện` (chấp nhận `.jpg`, `.png`, `.webp` ≤ 5 MB, tự động cắt vuông `512×512px` và xóa EXIF/GPS) và nút `Xóa ảnh`; cập nhật cache tức thì trên toàn ứng dụng.
 - **Top Summary Bar:** Thanh % hoàn thiện hồ sơ (`Profile Completeness: 75%`), nút `Lưu thay đổi` (Sticky trên mobile).
 - **Navigation Tabs (Shadcn `Tabs`):**
-  1. **Thông tin cá nhân:** Họ tên, Title (`title`), Nhóm nghề nghiệp (5 User Classes), Current Role, Target Role, Location, Bio, LinkedIn URL, GitHub URL.
+  1. **Thông tin cá nhân:** Họ tên, **Bộ chọn Cây ngành nghề chuẩn 3 cấp độ duy nhất (`CareerTaxonomySelector`: Cấp 1 Nhóm ngành lớn → Cấp 2 Ngành nghề → Cấp 3 Chuyên ngành cụ thể, lọc phụ thuộc theo nhánh kèm breadcrumb song ngữ VI/EN và nút xóa chọn — tự đồng bộ ẩn `user_class` tương thích ngược)**, Title (`title`), Current Role, Target Role, Location, Bio, LinkedIn URL, GitHub URL.
   2. **Kinh nghiệm làm việc:** Danh sách thẻ có nút `Thêm kinh nghiệm`, Dialog/Inline form (Công ty, Vị trí `position`, Thời gian, Checkbox `Đang làm việc`, Mô tả thành tựu dạng bullet).
   3. **Học vấn:** Danh sách trường, chuyên ngành, bằng cấp, thời gian.
   4. **Kỹ năng:** Combobox thêm kỹ năng + Select mức độ (`Beginner` / `Intermediate` / `Advanced` / `Expert`) + số năm; hiển thị dạng Tag/Chip phân nhóm.
   5. **Chứng chỉ:** Tên chứng chỉ, đơn vị cấp, ngày cấp/hết hạn, link xác thực.
 
-### 3.5 AI Resume Analyzer (`/resume`)
+### 3.5 AI Resume Studio & ATS Analyzer (`/resume`)
+- **2 Chế độ làm việc (Mode Switcher ở đầu trang):**
+  1. **`Tải lên & Phân tích CV`** (Upload PDF/DOCX & Chấm điểm ATS).
+  2. **`Tạo CV chuẩn ATS từ Hồ sơ` (`ProfileCvGeneratorPanel` & `AtsCvPreviewCard`):**
+     - **Khối dữ liệu thật từ Hồ sơ:** Hiển thị đếm chính xác số bản ghi Kinh nghiệm, Học vấn, Kỹ năng, Chứng chỉ & badge phân cấp ngành nghề 3 cấp (kèm cảnh báo minh bạch: mục 0 bản ghi sẽ được bỏ qua, tuyệt đối không bịa thêm).
+     - **Cấu hình xuất CV:** Ô `Vị trí mục tiêu`, `OutputLanguageSelector` (`🇻🇳 VI` | `🇬🇧 EN` — 100% đơn ngữ), checkbox `Nhúng ảnh đại diện vào CV` (mặc định **TẮT** theo chuẩn ATS quốc tế), nút `Tạo CV chuẩn ATS (PDF + DOCX)`.
+     - **Kết quả & Xem trước A4 1 cột:** Thanh hành động gồm badge **`Đã xác thực N dữ kiện thật · Zero Hallucination`**, nút **`Tải PDF (A4)`** (1 cột căn lề trái `align="L"`, không giãn khoảng trắng), **`Tải Word (.docx)`**, **`Chấm điểm ATS ngay`** (tự chuyển tab và chạy phân tích ATS trên `resume_id` vừa tạo), lưới **8 Tiêu chí chuẩn máy đọc ATS** (kèm trạng thái chuẩn hóa 100% đơn ngữ từ Zero Mixed-Language Repair Gate) và bản xem trước CV 1 cột sạch ngay trong trình duyệt.
 - **Trạng thái 1 — Upload, Output Language & History Bar:**
   - **Dropzone Card:** Vùng kéo thả viền nét đứt (`border-dashed`), icon `FileUp`, chấp nhận `.pdf` / `.docx` tối đa `10 MB`. Hiển thị trạng thái upload & trích xuất; xử lý lỗi tường minh qua Toast (không phát sinh unhandled rejection overlay).
   - **Thanh cấu hình phân tích:** Ô nhập `Vị trí mục tiêu (tùy chọn)` + **`OutputLanguageSelector` (`🇻🇳 Tiếng Việt (VI)` | `🇬🇧 English (EN)`)** + nút `Phân tích CV bằng AI`.
   - **Danh sách CV đã tải lên:** Danh sách các file đã tải kèm dung lượng, ngày tải, badge `ATS Score` và nút `Xem lại` / `Phân tích`.
 - **Trạng thái 2 — Analysis Result View (Split / Bento Grid):**
-  - **Top Hero Card:**
+  - **Top Hero Card (`AtsScoreCard`):**
     - Trái: Biểu đồ vòng tròn **ATS Score (0–100)** (đỏ `<60`, cam `60-79`, xanh `>=80`) + 4 thanh điểm thành phần (Keywords, Formatting, Impact, Completeness).
-    - Phải: **Resume Summary** (tóm tắt chuyên nghiệp do AI viết) + nút `Sao chép tóm tắt`.
+    - Phải: Thẻ định danh ứng viên có **`<UserAvatar size="md" />`**, họ tên & vai trò mục tiêu + **Resume Summary** (tóm tắt chuyên nghiệp do AI viết) + nút `Sao chép tóm tắt`. Header card tải CV hiển thị **badge phân cấp ngành nghề 3 cấp độ** cùng `<UserAvatar size="xs" />` liên kết tới `/profile`.
   - **Extracted Skills Card:** Danh sách badge kỹ năng trích xuất từ CV + nút `Đồng bộ vào User Profile`.
   - **2-Column Comparison:**
     - Cột trái (viền xanh nhạt): **Strengths** (Điểm mạnh nổi bật, icon `CheckCircle2`).
@@ -126,16 +134,19 @@ Hỗ trợ mặc định **Light Mode** sạch sẽ cho công việc và tùy ch
   - **Actionable Recommendations Card:** Danh sách gợi ý cải thiện theo độ ưu tiên (`High`, `Medium`, `Low`), kèm ví dụ `Trước -> Sau` giúp sửa CV trực tiếp.
 
 ### 3.6 AI Career Coach (`/career`)
-- **Configuration Bar:** Form gồm `Current Role` (auto-fill từ Profile), mũi tên `->`, `Target Role`, bộ chọn **`OutputLanguageSelector` (`VI` | `EN`)**, 5 Role Presets gợi ý nhanh và nút `Tạo 12-Month Roadmap & Skill Gap` (`Sparkles` icon).
+- **Configuration Card (Cây ngành nghề 3 cấp độ + Vai trò + Ngôn ngữ):**
+  - **`CareerTaxonomySelector`:** Tự động nạp nhánh 3 cấp độ từ Hồ sơ cá nhân và cho phép người dùng chọn lại **Cấp 1 (Nhóm ngành lớn) → Cấp 2 (Ngành nghề) → Cấp 3 (Chuyên ngành cụ thể)** cho lộ trình chuyển đổi mục tiêu.
+  - Form gồm `Current Role` (auto-fill từ Profile), mũi tên `->`, `Target Role`, bộ chọn **`OutputLanguageSelector` (`VI` | `EN`)**, và nút `Tạo 12-Month Roadmap & Skill Gap` (`Sparkles` icon).
+  - **Gợi ý theo nhóm ngành (`CAREER_ROLE_PRESETS`):** Tự động lọc danh sách gợi ý lộ trình theo Nhóm ngành Cấp 1 đang chọn (hoặc hiển thị 4 gợi ý đại diện đủ 4 Nhóm ngành lớn khi chưa lọc); bấm 1 gợi ý sẽ tự điền `Current Role`, `Target Role` và cả 3 cấp mã ngành nghề.
 - **Sub-tabs kết quả:**
   1. **12-Month Career Roadmap:**
-     - Chia rõ 4 Quý (**Q1: Tháng 1–3**, **Q2: Tháng 4–6**, **Q3: Tháng 7–9**, **Q4: Tháng 10–12**) dạng Accordion hoặc Timeline dọc.
-     - Hiển thị tối thiểu **12 hành động cụ thể**, mỗi hành động gồm: Tháng thực hiện, Tiêu đề, Mô tả kết quả đầu ra (Deliverable), Tài nguyên gợi ý, Checkbox đánh dấu hoàn thành.
+     - Header hiển thị `Current Role → Target Role`, **badge breadcrumb 3 cấp độ ngành nghề**, thanh tiến độ `completed/12` và tên model AI.
+     - Chia rõ 4 Quý (**Q1: Tháng 1–3**, **Q2: Tháng 4–6**, **Q3: Tháng 7–9**, **Q4: Tháng 10–12**) với tối thiểu **12 hành động cụ thể** (Tháng thực hiện, Tiêu đề, Hành động, Deliverable, Checkbox đánh dấu hoàn thành).
   2. **Skill Gap Analysis:**
-     - Thanh tổng quan độ phù hợp (`Readiness Score: 64%`).
-     - Bảng/Card phân loại: **Kỹ năng đã đạt** (Badge xanh) vs **Kỹ năng còn thiếu** (hiển thị Current Level -> Target Level, nhãn ưu tiên `High`/`Medium`/`Low`, gợi ý dự án thực hành).
+     - Thanh tổng quan độ phù hợp (`Readiness Score: 0–100%`) kèm **badge ngành nghề 3 cấp độ**.
+     - Phân loại **Kỹ năng đã đạt** (Badge xanh) vs **Kỹ năng còn thiếu** (`Current Level → Target Level`, nhãn ưu tiên `High`/`Medium`/`Low`, hành động thực hành cụ thể).
   3. **Certification Suggestions:**
-     - Grid 2–3 cột các thẻ chứng chỉ khuyến nghị (Tên chứng chỉ, Đơn vị cấp, Độ khó, Quý nên thi trong năm, Lý do phù hợp với Target Role).
+     - Grid 2–3 cột các thẻ chứng chỉ khuyến nghị đúng chuyên ngành (Tên chứng chỉ, Đơn vị cấp, Quý mục tiêu, Độ ưu tiên, Lý do phù hợp).
 
 ### 3.7 AI Portfolio Generator (`/portfolio`)
 - **Left Control Panel (40% desktop):**
@@ -144,14 +155,14 @@ Hỗ trợ mặc định **Light Mode** sạch sẽ cho công việc và tùy ch
     2. `Data Analyst` (Tập trung số liệu, KPI, dashboard & tech stack dữ liệu)
     3. `Engineer` (Tập trung kiến trúc, dự án kỹ thuật, GitHub & giải pháp)
     4. `Manager` (Tập trung năng lực lãnh đạo, quy mô team, thành tựu kinh doanh)
-  - **Ngôn ngữ xuất bản (`OutputLanguageSelector`):** Chọn `🇻🇳 Tiếng Việt (VI)` hoặc `🇬🇧 English (EN)` áp dụng đồng bộ cho nội dung Website Portfolio và file PDF A4.
-  - **Cấu hình Public URL:** Input tiền tố `careeros.ai/p/` + ô nhập `slug` (validate lowercase alphanumeric + hyphen).
-  - **Nút hành động chính:** `Tạo Portfolio Website + PDF + QR` / `Cập nhật Portfolio bằng AI`.
+  - **2 Tab Phiên bản độc lập (`PortfolioVersionTabs`):** Nằm ngay đầu màn hình `/portfolio`, tách bạch **`🇻🇳 Portfolio Tiếng Việt (VI)`** và **`🇬🇧 English Portfolio (EN)`** kèm badge trạng thái riêng (`Đã xuất bản` / `Chưa tạo`) và preview `/p/{slug}` — chuyển tab sẽ nạp độc lập toàn bộ mẫu giao diện, slug, preview, PDF và mã QR của đúng phiên bản đó (tuyệt đối không lẫn nội dung giữa VI và EN).
+  - **Cấu hình Public URL:** Input tiền tố `careeros.ai/p/` + ô nhập `slug` (validate lowercase alphanumeric + hyphen; tự động gợi ý hậu tố `-vi` / `-en` khi bỏ trống để 2 phiên bản không bao giờ ghi đè nhau).
+  - **Nút hành động chính:** `Tạo/Cập nhật Portfolio Tiếng Việt bằng AI` hoặc `Tạo/Cập nhật Portfolio Tiếng Anh bằng AI`.
 - **Right Live Preview & Export Panel (60% desktop):**
   - **Action Toolbar:**
-    - Badge ngôn ngữ xuất bản (`VI` / `EN`), nút `Copy URL`, nút `Mở Public Page` (`ExternalLink`), nút `Tải PDF` (`FileDown`), nút `QR Code` (`QrCode` mở `Dialog` hiển thị mã QR lớn + nút tải PNG).
-  - **Live Preview Frame:** Khung preview responsive (chuyển đổi chế độ Desktop / Mobile) hiển thị đúng giao diện và tiêu đề mục theo ngôn ngữ của Portfolio.
-- **Public Portfolio Page (`/p/[slug]`):** Trang độc lập không có App Sidebar, tải nhanh SSR, hiển thị nút chuyển ngôn ngữ nhãn mục `VI | EN` (mặc định theo `content.language` hoặc query `?lang=vi|en`), đầy đủ Hero, Highlights, About, Core Skills, Projects, Experiences, Certifications, nút tải PDF và liên kết LinkedIn/GitHub.
+    - Badge ngôn ngữ xuất bản (`🇻🇳 VI` / `🇬🇧 EN`), nút `Copy URL`, nút `Mở Public Page` (`ExternalLink`), nút `Tải PDF` (`FileDown`), nút `QR Code` (`QrCode` mở `Dialog` hiển thị mã QR lớn + nút tải PNG).
+  - **Live Preview Frame:** Khung preview responsive (chuyển đổi chế độ Desktop / Mobile) khóa cứng 100% giao diện & toàn bộ nội dung (`localized_location`, `experiences`, `educations`, `certifications`, `projects`, `badge`) theo đúng ngôn ngữ đang chọn (**Zero Mixed-Language**).
+- **Public Portfolio Page (`/p/[slug]`):** Trang độc lập không có App Sidebar, tải nhanh SSR (`cache: "no-store"`), khóa cứng 100% theo `portfolio.language` (gỡ bỏ hoàn toàn nút đổi nhãn giả); khi chủ sở hữu xuất bản đủ cả 2 bản VI và EN sẽ hiển thị liên kết chuyển trang thật (`🇻🇳 Tiếng Việt` → `/p/{vi-slug}` | `🇬🇧 English` → `/p/{en-slug}`), đầy đủ **Hero Header có `<UserAvatar size="xl" />` + badge ngành nghề 3 cấp độ + địa điểm đã dịch**, Highlights, About, Core Skills, Projects, Work Experience, Education, Certifications, nút tải **PDF A4 đơn ngữ (có nhúng ảnh đại diện)** và liên kết LinkedIn/GitHub.
 
 ### 3.8 Subscription & Billing (`/billing` & Upgrade Modal)
 - **Current Plan Banner:** Hiển thị gói hiện tại (`Free Plan` hoặc `Premium Plan`), thanh đo AI Quota sử dụng trong tháng (`4/5` hoặc `Không giới hạn`), ngày hết hạn gói (nếu là Premium).

@@ -3,6 +3,7 @@
 import { Check, Copy } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { UserAvatar } from "@/components/shared/UserAvatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -11,9 +12,17 @@ import type { ResumeAnalysis } from "../schemas";
 
 interface AtsScoreCardProps {
   analysis: ResumeAnalysis;
+  candidateName?: string | null;
+  candidateTitle?: string | null;
+  avatarUrl?: string | null;
 }
 
-export function AtsScoreCard({ analysis }: AtsScoreCardProps) {
+export function AtsScoreCard({
+  analysis,
+  candidateName,
+  candidateTitle,
+  avatarUrl,
+}: AtsScoreCardProps) {
   const { locale, isVi } = useI18n();
   const t = getResumeDict(locale);
   const [copied, setCopied] = useState(false);
@@ -88,6 +97,18 @@ export function AtsScoreCard({ analysis }: AtsScoreCardProps) {
         </div>
 
         <div className="flex flex-col justify-between space-y-4 lg:col-span-7">
+          {candidateName ? (
+            <div className="flex items-center gap-3 rounded-lg border border-border bg-surface-muted/50 p-3">
+              <UserAvatar src={avatarUrl} name={candidateName} size="md" />
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-foreground">{candidateName}</p>
+                <p className="truncate text-xs text-text-secondary">
+                  {analysis.target_role || candidateTitle || "CareerOS AI Candidate"}
+                </p>
+              </div>
+            </div>
+          ) : null}
+
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold text-foreground">{t.results.summaryTitle}</h2>

@@ -285,7 +285,7 @@ async def test_uat03_portfolio_generation_and_assets(client: AsyncClient) -> Non
     }
 
     db = MagicMock()
-    db.scalar = AsyncMock(side_effect=[user, None])
+    db.scalar = AsyncMock(side_effect=[user, None, None])
     db.add = MagicMock()
     db.flush = AsyncMock()
     db.commit = AsyncMock()

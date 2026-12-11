@@ -230,3 +230,135 @@ async def test_fr007_put_profile_rejects_invalid_experience_date_range_422(
     )
     assert resp.status_code == 422
     assert resp.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+def test_avatar_validation_crops_square_png_and_rejects_invalid_files() -> None:
+    import io
+
+    import pytest
+    from PIL import Image
+
+    from app.core.exceptions import AppException
+    from app.modules.profile.avatar import MAX_AVATAR_BYTES, validate_and_process_avatar
+
+    buf = io.BytesIO()
+    Image.new("RGB", (800, 400), color=(37, 99, 235)).save(buf, format="JPEG")
+    out_bytes, mime = validate_and_process_avatar(buf.getvalue())
+    assert mime == "image/png"
+    with Image.open(io.BytesIO(out_bytes)) as rendered:
+        assert rendered.size == (512, 512)
+        assert rendered.format == "PNG"
+
+    with pytest.raises(AppException) as invalid_exc:
+        validate_and_process_avatar(b"<svg><script>alert(1)</script></svg>")
+    assert invalid_exc.value.status_code == 422
+    assert invalid_exc.value.code == "INVALID_IMAGE_FILE"
+
+    with pytest.raises(AppException) as big_exc:
+        validate_and_process_avatar(b"x" * (MAX_AVATAR_BYTES + 1))
+    assert big_exc.value.status_code == 413
+    assert big_exc.value.code == "FILE_TOO_LARGE"
+
+
+async def test_avatar_upload_and_delete_endpoints(client: AsyncClient) -> None:
+    import io
+
+    from PIL import Image
+
+    from app.modules.profile.router import get_storage_client
+
+    user_id = uuid.uuid4()
+    supabase_uid = uuid.uuid4()
+    user = User(
+        id=user_id,
+        supabase_uid=supabase_uid,
+        email="avatar@careeros.ai",
+        full_name="Avatar User",
+        user_class="engineer",
+        is_active=True,
+    )
+    profile = UserProfile(id=uuid.uuid4(), user_id=user_id, completeness_score=50)
+
+    empty_scalars = MagicMock()
+    empty_scalars.all.return_value = []
+    empty_execute = MagicMock()
+    empty_execute.all.return_value = []
+
+    db = MagicMock()
+    db.scalar = AsyncMock(side_effect=[user, profile, profile, user, profile, profile])
+    db.scalars = AsyncMock(return_value=empty_scalars)
+    db.execute = AsyncMock(return_value=empty_execute)
+    db.add = MagicMock()
+    db.flush = AsyncMock()
+    db.commit = AsyncMock()
+
+    mock_storage = MagicMock()
+    mock_storage.upload_bytes.return_value = "https://cdn.careeros.ai/avatars/u1/a1.png"
+
+    app.dependency_overrides[get_db] = lambda: db
+    app.dependency_overrides[get_storage_client] = lambda: mock_storage
+
+    buf = io.BytesIO()
+    Image.new("RGB", (256, 256), color=(16, 185, 129)).save(buf, format="PNG")
+    token = _make_jwt(str(supabase_uid))
+
+    up_resp = await client.post(
+        "/api/v1/users/profile/avatar",
+        headers={"Authorization": f"Bearer {token}"},
+        files={"file": ("avatar.png", buf.getvalue(), "image/png")},
+    )
+    assert up_resp.status_code == 200
+    assert up_resp.json()["data"]["avatar_url"] == "https://cdn.careeros.ai/avatars/u1/a1.png"
+    mock_storage.upload_bytes.assert_called_once()
+
+    del_resp = await client.delete(
+        "/api/v1/users/profile/avatar",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert del_resp.status_code == 200
+    assert del_resp.json()["data"]["avatar_url"] is None
+    mock_storage.delete_object.assert_called_once()
+
+
+async def test_career_taxonomy_endpoint_and_hierarchy_validation(client: AsyncClient) -> None:
+    from app.core.i18n import OutputLanguage
+    from app.modules.profile.taxonomy import CAREER_TAXONOMY_TREE, format_taxonomy_path
+
+    # Verify exact 4 groups -> 14 sectors -> 59 specializations
+    assert len(CAREER_TAXONOMY_TREE) == 4
+    sectors = [s for g in CAREER_TAXONOMY_TREE for s in g.sectors]
+    specs = [sp for s in sectors for sp in s.specializations]
+    assert len(sectors) == 14
+    assert len(specs) == 59
+
+    resp = await client.get("/api/v1/users/career-taxonomy")
+    assert resp.status_code == 200
+    assert len(resp.json()["data"]["groups"]) == 4
+
+    path_vi = format_taxonomy_path(
+        "tech-data", "it-software", "systems-administration", language=OutputLanguage.VI
+    )
+    path_en = format_taxonomy_path(
+        "tech-data", "it-software", "systems-administration", language=OutputLanguage.EN
+    )
+    assert path_vi == (
+        "Công nghệ & Dữ liệu / Công nghệ thông tin (IT) & Phần mềm / Quản trị hệ thống"
+    )
+    assert path_en == (
+        "Technology & Data / Information Technology (IT) & Software / Systems Administration"
+    )
+
+    # Mismatched group vs sector must fail with HTTP 422
+    token = _make_jwt(str(uuid.uuid4()))
+    bad_resp = await client.put(
+        "/api/v1/users/profile",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "full_name": "Nguyen Van A",
+            "user_class": "engineer",
+            "industry_group_code": "tech-data",
+            "industry_sector_code": "sales-ecommerce",
+        },
+    )
+    assert bad_resp.status_code == 422
+    assert bad_resp.json()["error"]["code"] == "VALIDATION_ERROR"

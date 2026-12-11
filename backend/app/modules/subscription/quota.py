@@ -36,6 +36,8 @@ async def count_monthly_ai_usage(
 
 async def enforce_ai_quota_for_user(db: AsyncSession, user_id: uuid.UUID) -> None:
     settings = get_settings()
+    if settings.is_ai_quota_bypassed:
+        return
     now = datetime.now(UTC)
     subscription = await db.scalar(
         select(Subscription).where(Subscription.user_id == user_id)

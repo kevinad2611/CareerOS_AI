@@ -338,3 +338,32 @@ async def test_fr017_skill_gap_uses_gemini_route_and_toggles_milestone(
         )
         assert toggle_resp.status_code == 200
         assert toggle_resp.json()["data"]["roadmap"][0]["completed"] is True
+
+
+async def test_career_roadmap_accepts_3level_taxonomy_and_rejects_mismatch_422(
+    client: AsyncClient,
+) -> None:
+    token = _make_jwt(str(uuid.uuid4()))
+    bad_resp = await client.post(
+        "/api/v1/career/roadmap",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "current_role": "SEO Specialist",
+            "target_role": "Digital Marketing Manager",
+            "industry_group_code": "tech-data",
+            "industry_sector_code": "marketing-digital-media",
+        },
+    )
+    assert bad_resp.status_code == 422
+    assert bad_resp.json()["error"]["code"] == "VALIDATION_ERROR"
+
+    from app.modules.career.schemas import CareerRoadmapRequest
+
+    valid_req = CareerRoadmapRequest(
+        current_role="SEO Specialist",
+        target_role="Digital Marketing Manager",
+        industry_group_code="business-marketing-supply-chain",
+        industry_sector_code="marketing-digital-media",
+        specialization_code="digital-marketing",
+    )
+    assert valid_req.specialization_code == "digital-marketing"
