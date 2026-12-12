@@ -1,6 +1,14 @@
 "use client";
 
-import { CheckCircle2, Circle, FileSearch, Globe, Sparkles, Upload } from "lucide-react";
+import {
+  CheckCircle2,
+  Circle,
+  CircleDot,
+  FileSearch,
+  Globe,
+  Sparkles,
+  Upload,
+} from "lucide-react";
 import Link from "next/link";
 import { QuotaBanner } from "@/components/shared/QuotaBanner";
 import { UserAvatar } from "@/components/shared/UserAvatar";
@@ -34,16 +42,25 @@ export function CareerDashboard() {
   const career = careerQuery.data;
   const portfolios = portfoliosQuery.data;
 
-  const completeness = profile?.completeness_score ?? 0;
+  const completeness = Math.min(100, Math.max(0, profile?.completeness_score ?? 0));
+  const hasUploadedResume = Boolean(resumes && resumes.length > 0);
   const hasAnalyzedResume = Boolean(
     resumes?.some((item) => typeof item.latest_ats_score === "number"),
   );
-  const hasCareerPlan = Boolean(career?.latest_roadmap || career?.latest_skill_gap);
+  const resumeProgressPct = hasAnalyzedResume ? 100 : hasUploadedResume ? 50 : 0;
+
+  const hasRoadmap = Boolean(career?.latest_roadmap);
+  const hasSkillGap = Boolean(career?.latest_skill_gap);
+  const careerProgressPct =
+    hasRoadmap && hasSkillGap ? 100 : hasRoadmap || hasSkillGap ? 50 : 0;
+
+  const hasAnyPortfolio = Boolean(portfolios && portfolios.length > 0);
   const publishedPortfolios = (portfolios ?? []).filter((p) => p.is_published);
   const publishedPortfolio =
     publishedPortfolios.find((p) => (p.language ?? p.content.language) === locale) ??
     publishedPortfolios[0] ??
     null;
+  const portfolioProgressPct = publishedPortfolio ? 100 : hasAnyPortfolio ? 50 : 0;
   const hasViPortfolio = publishedPortfolios.some((p) => (p.language ?? p.content.language) === "vi");
   const hasEnPortfolio = publishedPortfolios.some((p) => (p.language ?? p.content.language) === "en");
   const missingPortfolioLang: "VI" | "EN" | null =
@@ -67,11 +84,35 @@ export function CareerDashboard() {
     portfoliosQuery.isLoading;
 
   const checklist = [
-    { label: t.checklist.stepResume, href: "/resume", done: hasAnalyzedResume },
-    { label: t.checklist.stepProfile(completeness), href: "/profile", done: completeness >= 60 },
-    { label: t.checklist.stepCareer, href: "/career", done: hasCareerPlan },
-    { label: t.checklist.stepPortfolio, href: "/portfolio", done: Boolean(publishedPortfolio) },
+    {
+      label: t.checklist.stepResume,
+      href: "/resume",
+      progressPct: resumeProgressPct,
+      done: resumeProgressPct >= 100,
+    },
+    {
+      label: t.checklist.stepProfile,
+      href: "/profile",
+      progressPct: completeness,
+      done: completeness >= 100,
+    },
+    {
+      label: t.checklist.stepCareer,
+      href: "/career",
+      progressPct: careerProgressPct,
+      done: careerProgressPct >= 100,
+    },
+    {
+      label: t.checklist.stepPortfolio,
+      href: "/portfolio",
+      progressPct: portfolioProgressPct,
+      done: portfolioProgressPct >= 100,
+    },
   ];
+  const completedStepsCount = checklist.filter((c) => c.done).length;
+  const overallChecklistPct = Math.round(
+    checklist.reduce((sum, item) => sum + item.progressPct, 0) / checklist.length,
+  );
 
   return (
     <div className="space-y-6">
@@ -127,35 +168,106 @@ export function CareerDashboard() {
       />
 
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-ai-accent" />
-            <CardTitle className="text-base">{t.checklist.title}</CardTitle>
+        <CardHeader className="space-y-3 pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-ai-accent" />
+              <CardTitle className="text-base">{t.checklist.title}</CardTitle>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <span className="font-mono text-xs text-text-secondary">
+                {t.checklist.completedCount(completedStepsCount, checklist.length)}
+              </span>
+              <Badge
+                variant={
+                  overallChecklistPct >= 100
+                    ? "success"
+                    : overallChecklistPct > 0
+                      ? "default"
+                      : "outline"
+                }
+                className="font-mono text-[11px]"
+              >
+                {overallChecklistPct}%
+              </Badge>
+            </div>
           </div>
-          <span className="font-mono text-xs text-text-secondary">
-            {t.checklist.completedCount(
-              checklist.filter((c) => c.done).length,
-              checklist.length,
-            )}
-          </span>
+          <div
+            role="progressbar"
+            aria-label={t.checklist.overallProgress(overallChecklistPct)}
+            aria-valuenow={overallChecklistPct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            className="h-2 w-full overflow-hidden rounded-full bg-surface-muted"
+          >
+            <div
+              className={`h-full rounded-full transition-all duration-300 ${
+                overallChecklistPct >= 100 ? "bg-success" : "bg-primary"
+              }`}
+              style={{ width: `${overallChecklistPct}%` }}
+            />
+          </div>
         </CardHeader>
         <CardContent className="grid gap-3 md:grid-cols-2">
-          {checklist.map((step) => (
-            <Link
-              key={step.href}
-              href={step.href}
-              className="flex items-center gap-3 rounded-lg border border-border p-3 text-sm transition-colors hover:bg-surface-muted"
-            >
-              {step.done ? (
-                <CheckCircle2 className="h-5 w-5 shrink-0 text-success" />
-              ) : (
-                <Circle className="h-5 w-5 shrink-0 text-text-muted" />
-              )}
-              <span className={step.done ? "text-text-secondary line-through" : "font-medium"}>
-                {step.label}
-              </span>
-            </Link>
-          ))}
+          {checklist.map((step) => {
+            const isComplete = step.progressPct >= 100;
+            const isInProgress = step.progressPct > 0 && !isComplete;
+            return (
+              <Link
+                key={step.href}
+                href={step.href}
+                className="flex flex-col gap-2.5 rounded-lg border border-border p-3 text-sm transition-colors hover:bg-surface-muted"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    {isComplete ? (
+                      <CheckCircle2 className="h-5 w-5 shrink-0 text-success" />
+                    ) : isInProgress ? (
+                      <CircleDot className="h-5 w-5 shrink-0 text-primary" />
+                    ) : (
+                      <Circle className="h-5 w-5 shrink-0 text-text-muted" />
+                    )}
+                    <span
+                      className={
+                        isComplete
+                          ? "truncate text-text-secondary line-through"
+                          : "truncate font-medium text-foreground"
+                      }
+                      title={step.label}
+                    >
+                      {step.label}
+                    </span>
+                  </div>
+                  <span
+                    className={`shrink-0 font-mono text-xs font-semibold ${
+                      isComplete
+                        ? "text-success"
+                        : isInProgress
+                          ? "text-primary"
+                          : "text-text-muted"
+                    }`}
+                  >
+                    {step.progressPct}%
+                  </span>
+                </div>
+                <div
+                  role="progressbar"
+                  aria-label={`${step.label} (${step.progressPct}%)`}
+                  aria-valuenow={step.progressPct}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  className="h-1.5 w-full overflow-hidden rounded-full bg-surface-muted"
+                >
+                  <div
+                    className={`h-full rounded-full transition-all duration-300 ${
+                      isComplete ? "bg-success" : isInProgress ? "bg-primary" : "bg-transparent"
+                    }`}
+                    style={{ width: `${step.progressPct}%` }}
+                  />
+                </div>
+              </Link>
+            );
+          })}
         </CardContent>
       </Card>
 

@@ -122,8 +122,16 @@ async def test_fr022_get_subscription_status_returns_quota_and_history(
 @pytest.mark.parametrize("gateway", ["vnpay", "momo"])
 async def test_fr023_checkout_vnpay_and_momo_creates_99k_payment(
     client: AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
     gateway: str,
 ) -> None:
+    settings = get_settings()
+    monkeypatch.setattr(settings, "vnpay_tmn_code", "TEST_TMN_CODE")
+    monkeypatch.setattr(settings, "vnpay_hash_secret", "TEST_VNPAY_SECRET")
+    monkeypatch.setattr(settings, "momo_partner_code", "TEST_MOMO_PARTNER")
+    monkeypatch.setattr(settings, "momo_access_key", "TEST_MOMO_ACCESS")
+    monkeypatch.setattr(settings, "momo_secret_key", "TEST_MOMO_SECRET")
+
     user_id = uuid.uuid4()
     supabase_uid = uuid.uuid4()
     user = User(
@@ -161,7 +169,53 @@ async def test_fr023_checkout_vnpay_and_momo_creates_99k_payment(
     assert data["gateway"] == gateway
     assert data["amount"] == 99000
     assert data["currency"] == "VND"
+    assert data["sandbox_mode"] is False
     assert data["checkout_url"].startswith("https://")
+
+
+async def test_fr023_checkout_dev_sandbox_fallback_when_gateway_keys_missing(
+    client: AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    settings = get_settings()
+    monkeypatch.setattr(settings, "app_env", "development")
+    monkeypatch.setattr(settings, "vnpay_tmn_code", "")
+    monkeypatch.setattr(settings, "vnpay_hash_secret", "")
+
+    user_id = uuid.uuid4()
+    supabase_uid = uuid.uuid4()
+    user = User(
+        id=user_id,
+        supabase_uid=supabase_uid,
+        email="sandbox@careeros.ai",
+        full_name="Sandbox User",
+        user_class="engineer",
+        is_active=True,
+    )
+    sub = Subscription(
+        id=uuid.uuid4(),
+        user_id=user_id,
+        plan="free",
+        status="active",
+        ai_quota_limit=5,
+        started_at=datetime.now(UTC),
+    )
+    db = MagicMock()
+    db.scalar = AsyncMock(side_effect=[user, sub])
+    db.add = MagicMock()
+    db.flush = AsyncMock()
+    db.commit = AsyncMock()
+    app.dependency_overrides[get_db] = lambda: db
+
+    resp = await client.post(
+        "/api/v1/subscription/checkout",
+        headers={"Authorization": f"Bearer {_make_jwt(str(supabase_uid))}"},
+        json={"gateway": "vnpay", "billing_tier": "monthly_premium"},
+    )
+    assert resp.status_code == 200
+    data = resp.json()["data"]
+    assert data["sandbox_mode"] is True
+    assert "mode=sandbox" in data["checkout_url"]
 
 
 async def test_fr024_vnpay_webhook_verifies_hmac_upgrades_premium_and_is_idempotent(

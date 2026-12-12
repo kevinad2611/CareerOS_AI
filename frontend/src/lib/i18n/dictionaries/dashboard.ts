@@ -41,8 +41,9 @@ export const dashboardDict = {
     checklist: {
       title: "Danh sách khởi động nhanh",
       completedCount: (done: number, total: number) => `${done}/${total} hoàn tất`,
+      overallProgress: (pct: number) => `Tiến độ tổng thể: ${pct}%`,
       stepResume: "Tải lên CV PDF/DOCX và chấm điểm ATS",
-      stepProfile: (pct: number) => `Hoàn thiện Hồ sơ cá nhân (${pct}%)`,
+      stepProfile: "Hoàn thiện Hồ sơ cá nhân",
       stepCareer: "Tạo lộ trình 12 tháng & Phân tích thiếu hụt kỹ năng",
       stepPortfolio: "Xuất bản Website Portfolio + PDF + Mã QR",
     },
@@ -116,8 +117,9 @@ export const dashboardDict = {
     checklist: {
       title: "Quick Start Checklist",
       completedCount: (done: number, total: number) => `${done}/${total} completed`,
+      overallProgress: (pct: number) => `Overall progress: ${pct}%`,
       stepResume: "Upload PDF/DOCX resume & run ATS scoring",
-      stepProfile: (pct: number) => `Complete User Profile (${pct}%)`,
+      stepProfile: "Complete User Profile",
       stepCareer: "Generate 12-Month Career Roadmap & Skill Gap",
       stepPortfolio: "Publish Portfolio Website + PDF + QR Code",
     },
