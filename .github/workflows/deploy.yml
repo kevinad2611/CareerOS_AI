@@ -13,9 +13,21 @@ jobs:
   build-and-push:
     name: Build & Push Docker Images
     runs-on: ubuntu-latest
+    outputs:
+      ghcr_repo: ${{ steps.repo.outputs.ghcr_repo }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Normalize lowercase GHCR repository name
+        id: repo
+        run: |
+          REPO_LC="$(printf '%s' "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')"
+          echo "ghcr_repo=${REPO_LC}" >> "${GITHUB_OUTPUT}"
+          echo "Normalized GHCR repo: ${REPO_LC}"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
@@ -29,18 +41,22 @@ jobs:
         with:
           context: ./backend
           push: true
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
           tags: |
-            ghcr.io/${{ github.repository }}/backend:${{ github.sha }}
-            ghcr.io/${{ github.repository }}/backend:latest
+            ghcr.io/${{ steps.repo.outputs.ghcr_repo }}/backend:${{ github.sha }}
+            ghcr.io/${{ steps.repo.outputs.ghcr_repo }}/backend:latest
 
       - name: Build and push frontend image
         uses: docker/build-push-action@v6
         with:
           context: ./frontend
           push: true
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
           tags: |
-            ghcr.io/${{ github.repository }}/frontend:${{ github.sha }}
-            ghcr.io/${{ github.repository }}/frontend:latest
+            ghcr.io/${{ steps.repo.outputs.ghcr_repo }}/frontend:${{ github.sha }}
+            ghcr.io/${{ steps.repo.outputs.ghcr_repo }}/frontend:latest
 
   deploy-hetzner:
     name: Rolling Deploy to Hetzner VPS
@@ -48,7 +64,22 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     steps:
+      - name: Check Hetzner SSH secrets
+        id: check-secrets
+        env:
+          HETZNER_HOST: ${{ secrets.HETZNER_HOST }}
+          HETZNER_USER: ${{ secrets.HETZNER_USER }}
+          HETZNER_SSH_KEY: ${{ secrets.HETZNER_SSH_KEY }}
+        run: |
+          if [[ -n "${HETZNER_HOST}" && -n "${HETZNER_USER}" && -n "${HETZNER_SSH_KEY}" ]]; then
+            echo "configured=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "configured=false" >> "${GITHUB_OUTPUT}"
+            echo "::notice::Skipping Hetzner VPS SSH deploy because HETZNER_HOST / HETZNER_USER / HETZNER_SSH_KEY secrets are not configured yet."
+          fi
+
       - name: SSH Deploy with Auto-Rollback
+        if: steps.check-secrets.outputs.configured == 'true'
         uses: appleboy/ssh-action@v1.2.0
         with:
           host: ${{ secrets.HETZNER_HOST }}
@@ -58,7 +89,7 @@ jobs:
             set -euo pipefail
             cd /opt/careeros
             PREV_TAG="$(cat .current_image_tag 2>/dev/null || echo 'latest')"
-            export GHCR_REPO="${{ github.repository }}"
+            export GHCR_REPO="${{ needs.build-and-push.outputs.ghcr_repo }}"
             export IMAGE_TAG="${{ github.sha }}"
 
             echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
