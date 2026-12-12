@@ -84,24 +84,30 @@ export function EducationsTab({ items, onChange }: EducationsTabProps) {
 
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-1.5 md:col-span-2">
-                  <Label>{t.school} *</Label>
+                  <Label htmlFor={`edu-school-${index}`}>{t.school} *</Label>
                   <Input
+                    id={`edu-school-${index}`}
+                    name={`edu_school_${index}`}
                     value={edu.institution}
                     onChange={(e) => handleUpdate(index, { institution: e.target.value })}
                     placeholder={isVi ? "VD: Đại học Bách Khoa TP.HCM" : "e.g. HCMUT / Stanford University"}
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>{t.degree} *</Label>
+                  <Label htmlFor={`edu-degree-${index}`}>{t.degree} *</Label>
                   <Input
+                    id={`edu-degree-${index}`}
+                    name={`edu_degree_${index}`}
                     value={edu.degree}
                     onChange={(e) => handleUpdate(index, { degree: e.target.value })}
                     placeholder={isVi ? "VD: Kỹ sư / Cử nhân" : "e.g. Bachelor of Engineering"}
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>{t.field}</Label>
+                  <Label htmlFor={`edu-field-${index}`}>{t.field}</Label>
                   <Input
+                    id={`edu-field-${index}`}
+                    name={`edu_field_${index}`}
                     value={edu.field_of_study ?? ""}
                     onChange={(e) =>
                       handleUpdate(index, { field_of_study: e.target.value || null })
@@ -110,8 +116,10 @@ export function EducationsTab({ items, onChange }: EducationsTabProps) {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>{t.startYear}</Label>
+                  <Label htmlFor={`edu-start-${index}`}>{t.startYear}</Label>
                   <Input
+                    id={`edu-start-${index}`}
+                    name={`edu_start_${index}`}
                     type="number"
                     value={edu.start_year ?? ""}
                     onChange={(e) =>
@@ -123,8 +131,10 @@ export function EducationsTab({ items, onChange }: EducationsTabProps) {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>{t.endYear}</Label>
+                  <Label htmlFor={`edu-end-${index}`}>{t.endYear}</Label>
                   <Input
+                    id={`edu-end-${index}`}
+                    name={`edu_end_${index}`}
                     type="number"
                     value={edu.end_year ?? ""}
                     onChange={(e) =>

@@ -155,11 +155,17 @@ interface TierComparisonMatrixProps {
 export function TierComparisonMatrix({ activeTier }: TierComparisonMatrixProps) {
   const { isVi } = useI18n();
 
-  const columns: { id: SubscriptionTier; nameVi: string; nameEn: string; price: string }[] = [
-    { id: "free", nameVi: "Miễn phí", nameEn: "Free", price: "0đ" },
-    { id: "job_hunt_pass", nameVi: "Săn việc 14 ngày", nameEn: "14-Day Pass", price: "49k" },
-    { id: "monthly_premium", nameVi: "Premium Tháng", nameEn: "Monthly Premium", price: "99k" },
-    { id: "professional", nameVi: "Professional", nameEn: "Professional", price: "299k" },
+  const columns: {
+    id: SubscriptionTier;
+    nameVi: string;
+    nameEn: string;
+    priceVi: string;
+    priceEn: string;
+  }[] = [
+    { id: "free", nameVi: "Miễn phí", nameEn: "Free", priceVi: "0đ", priceEn: "0 VND" },
+    { id: "job_hunt_pass", nameVi: "Săn việc 14 ngày", nameEn: "14-Day Pass", priceVi: "49k", priceEn: "49k" },
+    { id: "monthly_premium", nameVi: "Premium Tháng", nameEn: "Monthly Premium", priceVi: "99k", priceEn: "99k" },
+    { id: "professional", nameVi: "Professional", nameEn: "Professional", priceVi: "299k", priceEn: "299k" },
   ];
 
   function renderCell(val: CellValue) {
@@ -181,7 +187,7 @@ export function TierComparisonMatrix({ activeTier }: TierComparisonMatrixProps) 
   }
 
   return (
-    <Card>
+    <Card className="min-w-0 overflow-hidden">
       <CardHeader className="pb-3">
         <CardTitle className="text-base">
           {isVi
@@ -194,7 +200,7 @@ export function TierComparisonMatrix({ activeTier }: TierComparisonMatrixProps) 
             : "Every entitlement below is enforced synchronously across backend APIs and the UI with zero ambiguity."}
         </p>
       </CardHeader>
-      <CardContent className="overflow-x-auto p-0 sm:p-6 sm:pt-0">
+      <CardContent className="w-full max-w-full overflow-x-auto p-0 sm:p-6 sm:pt-0">
         <table className="w-full min-w-[680px] border-collapse text-left text-xs">
           <thead>
             <tr className="border-b border-border bg-surface-muted/50">
@@ -212,7 +218,7 @@ export function TierComparisonMatrix({ activeTier }: TierComparisonMatrixProps) 
                   <div className="flex flex-col items-center gap-1">
                     <span>{isVi ? col.nameVi : col.nameEn}</span>
                     <span className="font-mono text-[11px] font-normal text-text-secondary">
-                      {col.price}
+                      {isVi ? col.priceVi : col.priceEn}
                     </span>
                     {activeTier === col.id ? (
                       <Badge variant="ai" className="text-[10px]">

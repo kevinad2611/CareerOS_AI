@@ -2,7 +2,7 @@
 
 import { CheckCircle2, Sparkles } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { LanguageSwitcher } from "@/components/shared/LanguageSwitcher";
 import { Badge } from "@/components/ui/badge";
 import { getAuthDict, useI18n } from "@/lib/i18n";
@@ -26,6 +26,10 @@ export function AuthSplitShell({ pageKey, children }: AuthSplitShellProps) {
           ? { title: dict.verify.title, subtitle: dict.verify.instructions }
           : { title: dict.forgot.title, subtitle: dict.forgot.subtitle };
 
+  useEffect(() => {
+    document.title = `${meta.title} | CareerOS AI`;
+  }, [meta.title]);
+
   return (
     <div className="grid min-h-screen bg-background lg:grid-cols-12">
       <aside className="hidden flex-col justify-between bg-secondary p-10 text-white lg:col-span-5 lg:flex">
@@ -38,7 +42,9 @@ export function AuthSplitShell({ pageKey, children }: AuthSplitShellProps) {
           </Link>
           <div className="mt-14 space-y-6">
             <Badge variant="ai" className="bg-ai-accent/20 text-purple-200">
-              AI Career Platform · MVP 1.0
+              {locale === "vi"
+                ? "Nền tảng Phát triển Sự nghiệp bằng AI"
+                : "Personal AI Career Operating System"}
             </Badge>
             <h2 className="text-3xl font-bold leading-tight">{dict.split.headline}</h2>
             <p className="text-sm text-slate-300">{dict.split.subheadline}</p>

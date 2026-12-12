@@ -1,21 +1,20 @@
 import type { Metadata } from "next";
+import { LocalizedPageHeader } from "@/components/shared/LocalizedPageHeader";
 import { CareerAnalyticsWorkspace } from "@/features/growth/components/CareerAnalyticsWorkspace";
 
 export const metadata: Metadata = {
-  title: "Career Analytics | CareerOS AI",
+  title: "Phân tích Sự nghiệp | CareerOS AI",
 };
 
 export default function AnalyticsPage() {
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">
-          Career Analytics & Growth Score
-        </h1>
-        <p className="mt-1 text-sm text-text-secondary">
-          Career Health Score, Career Success Score, North Star Sessions, Alerts & Goals
-        </p>
-      </div>
+      <LocalizedPageHeader
+        titleVi="Phân tích Sự nghiệp & Chỉ số Tăng trưởng"
+        titleEn="Career Analytics & Growth Score"
+        subtitleVi="Theo dõi Career Health Score, Career Success Score, Phiên tăng trưởng hàng tháng, Cảnh báo chủ động & Mục tiêu sự nghiệp."
+        subtitleEn="Career Health Score, Career Success Score, North Star Sessions, Alerts & Goals"
+      />
       <CareerAnalyticsWorkspace />
     </div>
   );

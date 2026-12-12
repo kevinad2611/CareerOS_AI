@@ -10,6 +10,7 @@ import {
   Upload,
 } from "lucide-react";
 import Link from "next/link";
+import { useEffect } from "react";
 import { QuotaBanner } from "@/components/shared/QuotaBanner";
 import { UserAvatar } from "@/components/shared/UserAvatar";
 import { Badge } from "@/components/ui/badge";
@@ -29,6 +30,13 @@ import { DashboardKpiGrid } from "./DashboardKpiGrid";
 export function CareerDashboard() {
   const { locale } = useI18n();
   const t = getDashboardDict(locale);
+
+  useEffect(() => {
+    document.title =
+      locale === "vi"
+        ? "Tổng quan Sự nghiệp | CareerOS AI"
+        : "Career Dashboard | CareerOS AI";
+  }, [locale]);
 
   const profileQuery = useUserProfileQuery();
   const subQuery = useSubscriptionStatusQuery();
@@ -117,7 +125,7 @@ export function CareerDashboard() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3.5">
+        <div className="flex min-w-0 items-center gap-3.5">
           <Link href="/profile" className="shrink-0" title={profile?.full_name ?? "Profile"}>
             <UserAvatar
               src={profile?.avatar_url}
@@ -126,7 +134,7 @@ export function CareerDashboard() {
               className="ring-2 ring-primary/15 transition-opacity hover:opacity-90"
             />
           </Link>
-          <div>
+          <div className="min-w-0 flex-1">
             {profileQuery.isLoading ? (
               <Skeleton className="h-8 w-56" />
             ) : (
@@ -136,7 +144,10 @@ export function CareerDashboard() {
             )}
             <p className="mt-1 text-sm text-text-secondary">{t.subtitle}</p>
             {taxonomyBreadcrumb ? (
-              <Badge variant="outline" className="mt-1.5 text-[11px]">
+              <Badge
+                variant="outline"
+                className="mt-1.5 max-w-full whitespace-normal break-words text-left text-[11px] leading-snug"
+              >
                 {taxonomyBreadcrumb}
               </Badge>
             ) : null}
@@ -216,9 +227,9 @@ export function CareerDashboard() {
               <Link
                 key={step.href}
                 href={step.href}
-                className="flex flex-col gap-2.5 rounded-lg border border-border p-3 text-sm transition-colors hover:bg-surface-muted"
+                className="flex min-w-0 flex-col gap-2.5 rounded-lg border border-border p-3 text-sm transition-colors hover:bg-surface-muted"
               >
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2.5">
                     {isComplete ? (
                       <CheckCircle2 className="h-5 w-5 shrink-0 text-success" />

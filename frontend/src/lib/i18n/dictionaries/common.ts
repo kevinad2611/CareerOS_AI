@@ -4,7 +4,7 @@ export const commonDict = {
   vi: {
     nav: {
       groupCore: "Nền tảng Lõi",
-      groupGrowth: "Tăng trưởng (Growth v2.1)",
+      groupGrowth: "Tăng trưởng Sự nghiệp",
       dashboard: "Tổng quan",
       profile: "Hồ sơ cá nhân",
       resume: "Phân tích & Tạo CV",
@@ -86,7 +86,7 @@ export const commonDict = {
   en: {
     nav: {
       groupCore: "Core Platform",
-      groupGrowth: "Growth v2.1 Suite",
+      groupGrowth: "Career Growth",
       dashboard: "Dashboard",
       profile: "User Profile",
       resume: "AI Resume & Cover Letter",

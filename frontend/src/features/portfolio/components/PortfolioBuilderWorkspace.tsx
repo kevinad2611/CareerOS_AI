@@ -165,7 +165,7 @@ export function PortfolioBuilderWorkspace() {
       />
 
       <div className="grid gap-6 lg:grid-cols-12">
-        <div className="space-y-5 lg:col-span-5">
+        <div className="min-w-0 space-y-5 lg:col-span-5">
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t.configCardTitle}</CardTitle>
@@ -220,9 +220,14 @@ export function PortfolioBuilderWorkspace() {
                   <p className="text-xs text-text-muted">{t.slugHelper}</p>
                 </div>
 
-                <Button type="submit" className="w-full" size="lg" disabled={generateMutation.isPending}>
-                  <Sparkles className="mr-2 h-4 w-4" />
-                  {submitLabel}
+                <Button
+                  type="submit"
+                  className="h-auto w-full whitespace-normal py-2.5 text-center leading-snug"
+                  size="lg"
+                  disabled={generateMutation.isPending}
+                >
+                  <Sparkles className="mr-2 h-4 w-4 shrink-0" />
+                  <span>{submitLabel}</span>
                 </Button>
               </form>
             </CardContent>
@@ -240,7 +245,7 @@ export function PortfolioBuilderWorkspace() {
           />
         </div>
 
-        <div className="space-y-4 lg:col-span-7">
+        <div className="min-w-0 space-y-4 lg:col-span-7">
           {generateMutation.isPending ? (
             <AiProgressStepper title={t.stepperTitle} steps={t.steps} />
           ) : portfoliosQuery.isLoading ? (

@@ -79,11 +79,17 @@ export function LinkedInImportCard() {
           <CardTitle className="flex items-center gap-2 text-base">
             <Linkedin className="h-4 w-4 text-primary" />
             {isVi
-              ? "Nhập & Đồng bộ Hồ sơ LinkedIn (Growth R2.3)"
-              : "LinkedIn Profile Import & Sync (Growth R2.3)"}
+              ? "Nhập & Đồng bộ Hồ sơ LinkedIn"
+              : "LinkedIn Profile Import & Sync"}
           </CardTitle>
           <Badge variant={canLinkedIn ? "outline" : "ai"} className="text-[11px]">
-            {canLinkedIn ? "PDF Export / Copy Text" : "Premium Tháng+"}
+            {canLinkedIn
+              ? isVi
+                ? "PDF Export / Dán nội dung"
+                : "PDF Export / Copy Text"
+              : isVi
+                ? "Premium Tháng+"
+                : "Monthly Premium+"}
           </Badge>
         </div>
         <p className="text-xs text-text-secondary">

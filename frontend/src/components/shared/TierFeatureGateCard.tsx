@@ -15,6 +15,7 @@ interface TierFeatureGateCardProps {
   highlights?: string[];
   onUpgradeClick?: () => void;
   compact?: boolean;
+  stacked?: boolean;
   className?: string;
 }
 
@@ -25,6 +26,7 @@ export function TierFeatureGateCard({
   highlights,
   onUpgradeClick,
   compact = false,
+  stacked = false,
   className,
 }: TierFeatureGateCardProps) {
   const { isVi } = useI18n();
@@ -55,9 +57,14 @@ export function TierFeatureGateCard({
         className,
       )}
     >
-      <CardContent className={cn(compact ? "p-4" : "p-6")}>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="space-y-2">
+      <CardContent className={cn("min-w-0", compact ? "p-4" : "p-6")}>
+        <div
+          className={cn(
+            "flex min-w-0 flex-col gap-4",
+            !stacked && "md:flex-row md:items-start md:justify-between",
+          )}
+        >
+          <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="ai" className="gap-1">
                 {isPro ? <Crown className="h-3 w-3" /> : <Sparkles className="h-3 w-3" />}

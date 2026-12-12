@@ -17,8 +17,8 @@ export function PersonalInfoTab({ data, onChange }: PersonalInfoTabProps) {
   const t = getProfileDict(locale).personal;
 
   return (
-    <div className="grid gap-5 md:grid-cols-2">
-      <div className="space-y-1.5 md:col-span-2">
+    <div className="grid min-w-0 gap-5 md:grid-cols-2">
+      <div className="min-w-0 space-y-1.5 md:col-span-2">
         <Label htmlFor="prof-fullname">{t.fullName} *</Label>
         <Input
           id="prof-fullname"
@@ -44,7 +44,7 @@ export function PersonalInfoTab({ data, onChange }: PersonalInfoTabProps) {
         }
       />
 
-      <div className="space-y-1.5 md:col-span-2">
+      <div className="min-w-0 space-y-1.5 md:col-span-2">
         <Label htmlFor="prof-title">{t.title}</Label>
         <Input
           id="prof-title"
@@ -54,7 +54,7 @@ export function PersonalInfoTab({ data, onChange }: PersonalInfoTabProps) {
         />
       </div>
 
-      <div className="space-y-1.5">
+      <div className="min-w-0 space-y-1.5">
         <Label htmlFor="prof-current-role">{t.currentRole}</Label>
         <Input
           id="prof-current-role"
@@ -64,7 +64,7 @@ export function PersonalInfoTab({ data, onChange }: PersonalInfoTabProps) {
         />
       </div>
 
-      <div className="space-y-1.5">
+      <div className="min-w-0 space-y-1.5">
         <Label htmlFor="prof-target-role">{t.targetRole}</Label>
         <Input
           id="prof-target-role"
@@ -74,7 +74,7 @@ export function PersonalInfoTab({ data, onChange }: PersonalInfoTabProps) {
         />
       </div>
 
-      <div className="space-y-1.5">
+      <div className="min-w-0 space-y-1.5">
         <Label htmlFor="prof-location">{t.location}</Label>
         <Input
           id="prof-location"
@@ -84,7 +84,7 @@ export function PersonalInfoTab({ data, onChange }: PersonalInfoTabProps) {
         />
       </div>
 
-      <div className="space-y-1.5">
+      <div className="min-w-0 space-y-1.5">
         <Label htmlFor="prof-linkedin">{t.linkedin}</Label>
         <Input
           id="prof-linkedin"
@@ -94,7 +94,7 @@ export function PersonalInfoTab({ data, onChange }: PersonalInfoTabProps) {
         />
       </div>
 
-      <div className="space-y-1.5 md:col-span-2">
+      <div className="min-w-0 space-y-1.5 md:col-span-2">
         <Label htmlFor="prof-github">{t.github}</Label>
         <Input
           id="prof-github"
@@ -104,7 +104,7 @@ export function PersonalInfoTab({ data, onChange }: PersonalInfoTabProps) {
         />
       </div>
 
-      <div className="space-y-1.5 md:col-span-2">
+      <div className="min-w-0 space-y-1.5 md:col-span-2">
         <Label htmlFor="prof-bio">{t.bio}</Label>
         <textarea
           id="prof-bio"

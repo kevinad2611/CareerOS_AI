@@ -27,7 +27,10 @@ from app.modules.learning.models import LearningItem
 from app.modules.profile.service import ProfileService
 from app.modules.resume.models import ResumeAnalysis
 from app.modules.salary.models import SalaryReport
-from app.modules.subscription.quota import require_entitlement
+from app.modules.subscription.quota import (
+    get_user_tier_and_entitlements,
+    require_entitlement,
+)
 from app.modules.subscription.schemas import SubscriptionTier
 
 
@@ -67,6 +70,8 @@ class AnalyticsService:
     ) -> AnalyticsOverviewResponse:
         now = datetime.now(UTC)
         current_month = now.strftime("%Y-%m")
+        _, entitlements = await get_user_tier_and_entitlements(db, user.id)
+        can_full_analytics = bool(entitlements.career_analytics_full)
 
         profile = await ProfileService.get_full_profile(db, user)
         latest_analysis = await db.scalar(
@@ -346,6 +351,19 @@ class AnalyticsService:
             )
 
         await db.commit()
+        if not can_full_analytics:
+            return AnalyticsOverviewResponse(
+                health_score=health_score,
+                success_score=None,
+                health_breakdown=health_breakdown,
+                success_breakdown=None,
+                monthly_growth_sessions=monthly_growth_sessions,
+                monthly_series=monthly_series,
+                alerts=[],
+                goals=[],
+                analytics_full_locked=True,
+                calculated_at=now,
+            )
         return AnalyticsOverviewResponse(
             health_score=health_score,
             success_score=success_score,
@@ -355,6 +373,7 @@ class AnalyticsService:
             monthly_series=monthly_series,
             alerts=alerts,
             goals=[cls._map_goal(g) for g in goal_rows],
+            analytics_full_locked=False,
             calculated_at=now,
         )
 

@@ -45,7 +45,7 @@ export function CareerTaxonomySelector({
   return (
     <div
       className={cn(
-        "space-y-3 rounded-xl border border-border bg-surface-muted/40",
+        "min-w-0 max-w-full space-y-3 overflow-hidden rounded-xl border border-border bg-surface-muted/40",
         isStacked ? "p-3.5" : "p-4 md:col-span-2",
       )}
     >
@@ -77,8 +77,8 @@ export function CareerTaxonomySelector({
         ) : null}
       </div>
 
-      <div className={cn("grid gap-3", isStacked ? "grid-cols-1" : "md:grid-cols-3")}>
-        <div className="space-y-1.5">
+      <div className={cn("grid min-w-0 gap-3", isStacked ? "grid-cols-1" : "md:grid-cols-3")}>
+        <div className="min-w-0 space-y-1.5">
           <Label htmlFor={`${idPrefix}-group`}>
             {isVi ? "Cấp 1 · Nhóm ngành lớn" : "Level 1 · Industry Group"}
             {requiredGroup ? " *" : ""}
@@ -94,7 +94,7 @@ export function CareerTaxonomySelector({
                 specialization_code: null,
               })
             }
-            className="flex h-10 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="flex h-10 w-full min-w-0 max-w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <option value="">
               {isVi ? "-- Chọn nhóm ngành --" : "-- Select industry group --"}
@@ -107,7 +107,7 @@ export function CareerTaxonomySelector({
           </select>
         </div>
 
-        <div className="space-y-1.5">
+        <div className="min-w-0 space-y-1.5">
           <Label htmlFor={`${idPrefix}-sector`}>
             {isVi ? "Cấp 2 · Ngành nghề" : "Level 2 · Industry Sector"}
           </Label>
@@ -122,7 +122,7 @@ export function CareerTaxonomySelector({
                 specialization_code: null,
               })
             }
-            className="flex h-10 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
+            className="flex h-10 w-full min-w-0 max-w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
           >
             <option value="">
               {isVi ? "-- Chọn ngành nghề --" : "-- Select sector --"}
@@ -135,7 +135,7 @@ export function CareerTaxonomySelector({
           </select>
         </div>
 
-        <div className="space-y-1.5">
+        <div className="min-w-0 space-y-1.5">
           <Label htmlFor={`${idPrefix}-spec`}>
             {isVi ? "Cấp 3 · Chuyên ngành cụ thể" : "Level 3 · Specialization"}
           </Label>
@@ -150,7 +150,7 @@ export function CareerTaxonomySelector({
                 specialization_code: e.target.value || null,
               })
             }
-            className="flex h-10 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
+            className="flex h-10 w-full min-w-0 max-w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
           >
             <option value="">
               {isVi ? "-- Chọn chuyên ngành --" : "-- Select specialization --"}
@@ -165,8 +165,11 @@ export function CareerTaxonomySelector({
       </div>
 
       {breadcrumb ? (
-        <div className="flex flex-wrap items-center gap-2 pt-1">
-          <Badge variant="default" className="max-w-full truncate text-xs">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 pt-1">
+          <Badge
+            variant="default"
+            className="max-w-full shrink whitespace-normal break-words text-left text-xs leading-snug"
+          >
             {breadcrumb}
           </Badge>
         </div>

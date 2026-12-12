@@ -76,12 +76,15 @@ export function CareerAnalyticsWorkspace() {
     { label: isVi ? "Tiến độ lộ trình 12T" : "Roadmap Progress", value: data.health_breakdown.career_progress },
   ];
 
-  const successPillars = [
-    { label: isVi ? "Tăng trưởng thu nhập" : "Income Growth", value: data.success_breakdown.income_growth },
-    { label: isVi ? "Sẵn sàng thăng tiến" : "Promotion Readiness", value: data.success_breakdown.promotion_readiness },
-    { label: isVi ? "Thành tựu học tập" : "Learning Achievement", value: data.success_breakdown.learning_achievement },
-    { label: isVi ? "Hiệu suất phỏng vấn" : "Interview Success", value: data.success_breakdown.interview_success },
-  ];
+  const successPillars = data.success_breakdown
+    ? [
+        { label: isVi ? "Tăng trưởng thu nhập" : "Income Growth", value: data.success_breakdown.income_growth },
+        { label: isVi ? "Sẵn sàng thăng tiến" : "Promotion Readiness", value: data.success_breakdown.promotion_readiness },
+        { label: isVi ? "Thành tựu học tập" : "Learning Achievement", value: data.success_breakdown.learning_achievement },
+        { label: isVi ? "Hiệu suất phỏng vấn" : "Interview Success", value: data.success_breakdown.interview_success },
+      ]
+    : [];
+  const effectiveFullAnalytics = canFullAnalytics && !data.analytics_full_locked;
 
   async function handleAddGoal(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -132,7 +135,7 @@ export function CareerAnalyticsWorkspace() {
       "",
       `## 1. ${isVi ? "Chỉ số Tổng hợp" : "Executive KPI Summary"}`,
       `- **Career Health Score:** ${data.health_score}/100`,
-      `- **Career Success Score:** ${data.success_score}/100`,
+      `- **Career Success Score:** ${data.success_score ?? 0}/100`,
       `- **North Star Monthly Growth Sessions:** ${data.monthly_growth_sessions}`,
       "",
       `## 2. ${isVi ? "Chi tiết 5 trụ cột Career Health" : "Career Health Pillars"}`,
@@ -185,7 +188,7 @@ export function CareerAnalyticsWorkspace() {
                   ? "Đầy đủ Health Score, Success Score, Alerts & Career Goals."
                   : "Full Health Score, Success Score, Alerts & Career Goals unlocked."
                 : isVi
-                  ? "Gói Miễn phí / Săn việc xem được Career Health Score & North Star Sessions."
+                  ? "Gói Miễn phí / Săn việc xem được Career Health Score & Phiên tăng trưởng hàng tháng."
                   : "Free / Job-Hunt Pass includes Career Health Score & North Star Sessions preview."}
           </span>
         </div>
@@ -234,9 +237,9 @@ export function CareerAnalyticsWorkspace() {
                 <Trophy className="h-4 w-4 text-ai-accent" />
                 {isVi ? "Career Success Score (Kết quả)" : "Career Success Score (Outcomes)"}
               </p>
-              {!canFullAnalytics ? <Badge variant="ai">Premium</Badge> : null}
+              {!effectiveFullAnalytics ? <Badge variant="ai">Premium</Badge> : null}
             </div>
-            {canFullAnalytics ? (
+            {effectiveFullAnalytics && typeof data.success_score === "number" ? (
               <>
                 <p className="mt-2 font-mono text-4xl font-bold text-foreground">
                   {data.success_score}
@@ -293,7 +296,7 @@ export function CareerAnalyticsWorkspace() {
           </CardContent>
         </Card>
 
-        {canFullAnalytics ? (
+        {effectiveFullAnalytics ? (
           <Card>
             <CardHeader>
               <CardTitle className="text-base">
@@ -316,10 +319,11 @@ export function CareerAnalyticsWorkspace() {
           </Card>
         ) : (
           <TierFeatureGateCard
+            stacked
             requiredTier="monthly_premium"
             title={
               isVi
-                ? "Mở khóa Career Success Score, Career Alerts & Mục tiêu Sự nghiệp"
+                ? "Mở khóa Career Success Score, Cảnh báo chủ động & Mục tiêu Sự nghiệp"
                 : "Unlock Career Success Score, Career Alerts & Career Goals"
             }
             description={
@@ -331,7 +335,7 @@ export function CareerAnalyticsWorkspace() {
         )}
       </div>
 
-      {canFullAnalytics ? (
+      {effectiveFullAnalytics ? (
         <>
 
       <div className="grid gap-5 lg:grid-cols-2">

@@ -2,6 +2,7 @@
 
 import { ArrowRight, Compass, FileText, Globe, Sparkles, Upload } from "lucide-react";
 import Link from "next/link";
+import { useEffect } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,16 +18,26 @@ export function LandingHomeContent() {
   const { locale } = useI18n();
   const t = getMarketingDict(locale);
 
+  useEffect(() => {
+    document.title =
+      locale === "vi"
+        ? "CareerOS AI — Nền tảng AI Phát triển Sự nghiệp Đa ngành"
+        : "CareerOS AI — Cross-Industry AI Career Platform";
+  }, [locale]);
+
   return (
     <div className="min-h-screen bg-background">
       <LandingNavbar />
 
       <main className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <section className="grid items-center gap-10 py-14 lg:grid-cols-12 lg:py-20">
-          <div className="space-y-6 lg:col-span-7">
-            <Badge variant="ai" className="gap-1.5 px-3 py-1">
-              <Sparkles className="h-3.5 w-3.5" />
-              {t.hero.badge}
+          <div className="min-w-0 space-y-6 lg:col-span-7">
+            <Badge
+              variant="ai"
+              className="max-w-full shrink gap-1.5 whitespace-normal break-words px-3 py-1 text-left leading-snug"
+            >
+              <Sparkles className="h-3.5 w-3.5 shrink-0" />
+              <span>{t.hero.badge}</span>
             </Badge>
             <h1 className="text-4xl font-bold tracking-tight text-foreground lg:text-5xl">
               {t.hero.title}
@@ -46,7 +57,7 @@ export function LandingHomeContent() {
             <p className="text-xs text-text-muted">{t.hero.footnote}</p>
           </div>
 
-          <div className="lg:col-span-5">
+          <div className="min-w-0 lg:col-span-5">
             <HeroPreviewCard />
           </div>
         </section>
@@ -63,7 +74,7 @@ export function LandingHomeContent() {
                         <Icon className="h-5 w-5" />
                       </span>
                       <span className="font-mono text-xs font-semibold text-text-muted">
-                        STEP {item.step}
+                        {locale === "vi" ? "BƯỚC" : "STEP"} {item.step}
                       </span>
                     </div>
                     <CardTitle className="text-base">{item.title}</CardTitle>

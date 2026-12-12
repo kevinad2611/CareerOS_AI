@@ -149,7 +149,15 @@ export function RegisterForm() {
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
             className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-foreground"
-            aria-label={showPassword ? "Hide password" : "Show password"}
+            aria-label={
+              showPassword
+                ? locale === "vi"
+                  ? "Ẩn mật khẩu"
+                  : "Hide password"
+                : locale === "vi"
+                  ? "Hiện mật khẩu"
+                  : "Show password"
+            }
           >
             {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy, Gift, Loader2, Sparkles, Users } from "lucide-react";
+import { AlertCircle, Check, Copy, Gift, Loader2, RefreshCw, Sparkles, Users } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +21,34 @@ export function ReferralWorkspace() {
 
   if (refQuery.isLoading) {
     return <Skeleton className="h-64 w-full" />;
+  }
+
+  if (refQuery.isError) {
+    return (
+      <Card className="border-error/30 bg-error/5">
+        <CardContent className="flex flex-col items-start justify-between gap-3 p-5 sm:flex-row sm:items-center">
+          <div className="flex items-start gap-2.5 text-sm">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-error" />
+            <div>
+              <p className="font-semibold text-foreground">
+                {isVi
+                  ? "Không thể tải dữ liệu chương trình Giới thiệu"
+                  : "Unable to load Referral Rewards data"}
+              </p>
+              <p className="text-xs text-text-secondary">
+                {isVi
+                  ? "Vui lòng kiểm tra kết nối hoặc bấm Thử lại."
+                  : "Please check your connection and try again."}
+              </p>
+            </div>
+          </div>
+          <Button type="button" size="sm" variant="outline" onClick={() => void refQuery.refetch()}>
+            <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+            {isVi ? "Thử lại" : "Retry"}
+          </Button>
+        </CardContent>
+      </Card>
+    );
   }
 
   const data = refQuery.data;
@@ -94,7 +122,14 @@ export function ReferralWorkspace() {
             <Badge variant="ai" className="px-3 py-1 font-mono text-sm">
               {data.referral_code}
             </Badge>
-            <Input readOnly value={data.share_url} className="max-w-md font-mono text-xs" />
+            <Input
+              id="referral-share-url"
+              name="referral_share_url"
+              aria-label={isVi ? "Đường dẫn giới thiệu của bạn" : "Your personal referral link"}
+              readOnly
+              value={data.share_url}
+              className="max-w-md font-mono text-xs"
+            />
             <Button type="button" onClick={() => void handleCopy(data.share_url)}>
               {copied ? (
                 <Check className="mr-1.5 h-4 w-4" />
@@ -117,6 +152,9 @@ export function ReferralWorkspace() {
           <CardContent>
             <form onSubmit={handleApply} className="flex max-w-md gap-2">
               <Input
+                id="referral-code-input"
+                name="referral_code"
+                aria-label={isVi ? "Mã giới thiệu từ bạn bè" : "Friend's referral code"}
                 value={codeInput}
                 onChange={(e) => setCodeInput(e.target.value)}
                 placeholder="CAREER-XXXXXX"

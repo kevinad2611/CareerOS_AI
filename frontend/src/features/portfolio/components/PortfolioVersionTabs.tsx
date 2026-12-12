@@ -56,7 +56,7 @@ export function PortfolioVersionTabs({
     <div
       className="grid gap-3 sm:grid-cols-2"
       role="tablist"
-      aria-label="Portfolio language versions"
+      aria-label={isVi ? "Phiên bản ngôn ngữ Portfolio" : "Portfolio language versions"}
     >
       {tabs.map((tab) => {
         const isActive = selectedLang === tab.lang;

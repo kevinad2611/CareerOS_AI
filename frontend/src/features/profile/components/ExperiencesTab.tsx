@@ -44,7 +44,7 @@ export function ExperiencesTab({ items, onChange }: ExperiencesTabProps) {
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm text-text-secondary">
           {isVi
-            ? "Ghi rõ thành tựu định lượng để AI Resume Analyzer và Portfolio nổi bật hơn."
+            ? "Ghi rõ thành tựu định lượng để Phân tích CV AI và Portfolio nổi bật hơn."
             : "Include quantified achievements so AI Resume Analyzer and Portfolio highlight your impact."}
         </p>
         <Button type="button" size="sm" onClick={handleAdd}>
@@ -85,39 +85,52 @@ export function ExperiencesTab({ items, onChange }: ExperiencesTabProps) {
 
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-1.5">
-                  <Label>{t.company} *</Label>
+                  <Label htmlFor={`exp-company-${index}`}>{t.company} *</Label>
                   <Input
+                    id={`exp-company-${index}`}
+                    name={`exp_company_${index}`}
                     value={exp.company}
                     onChange={(e) => handleUpdate(index, { company: e.target.value })}
-                    placeholder="e.g. FPT Software"
+                    placeholder={isVi ? "VD: FPT Software" : "e.g. FPT Software"}
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>{t.position} *</Label>
+                  <Label htmlFor={`exp-position-${index}`}>{t.position} *</Label>
                   <Input
+                    id={`exp-position-${index}`}
+                    name={`exp_position_${index}`}
                     value={exp.position}
                     onChange={(e) => handleUpdate(index, { position: e.target.value })}
-                    placeholder="e.g. System Engineer"
+                    placeholder={isVi ? "VD: Kỹ sư Hệ thống" : "e.g. System Engineer"}
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>{t.startDate} *</Label>
+                  <Label htmlFor={`exp-start-${index}`}>{t.startDate} *</Label>
                   <Input
+                    id={`exp-start-${index}`}
+                    name={`exp_start_${index}`}
                     type="date"
                     value={exp.start_date}
                     onChange={(e) => handleUpdate(index, { start_date: e.target.value })}
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>{t.endDate}</Label>
+                  <Label htmlFor={`exp-end-${index}`}>{t.endDate}</Label>
                   <Input
+                    id={`exp-end-${index}`}
+                    name={`exp_end_${index}`}
                     type="date"
                     disabled={exp.is_current}
                     value={exp.is_current ? "" : (exp.end_date ?? "")}
                     onChange={(e) => handleUpdate(index, { end_date: e.target.value || null })}
                   />
-                  <label className="mt-1 flex items-center gap-2 text-xs text-text-secondary">
+                  <label
+                    htmlFor={`exp-current-${index}`}
+                    className="mt-1 flex items-center gap-2 text-xs text-text-secondary"
+                  >
                     <input
+                      id={`exp-current-${index}`}
+                      name={`exp_current_${index}`}
                       type="checkbox"
                       checked={exp.is_current}
                       onChange={(e) =>
@@ -133,12 +146,18 @@ export function ExperiencesTab({ items, onChange }: ExperiencesTabProps) {
               </div>
 
               <div className="space-y-1.5">
-                <Label>{t.description}</Label>
+                <Label htmlFor={`exp-desc-${index}`}>{t.description}</Label>
                 <textarea
+                  id={`exp-desc-${index}`}
+                  name={`exp_desc_${index}`}
                   rows={3}
                   value={exp.description ?? ""}
                   onChange={(e) => handleUpdate(index, { description: e.target.value || null })}
-                  placeholder="- Operated 200+ production servers at 99.95% uptime..."
+                  placeholder={
+                    isVi
+                      ? "- Vận hành 200+ máy chủ production đạt độ sẵn sàng 99,95%..."
+                      : "- Operated 200+ production servers at 99.95% uptime..."
+                  }
                   className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 />
               </div>

@@ -87,7 +87,7 @@ class ReferralService:
                 name_map[u.id] = u.full_name
 
         settings = get_settings()
-        base_app_url = settings.app_public_url.rstrip("/")
+        base_app_url = settings.public_web_url.rstrip("/")
         share_url = f"{base_app_url}/register?ref={account.referral_code}"
 
         await db.commit()

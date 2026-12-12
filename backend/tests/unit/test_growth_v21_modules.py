@@ -721,3 +721,91 @@ async def test_p87_monthly_premium_vs_professional_boundaries(client: AsyncClien
     assert mid_data["promotion_forecast"] is None
     assert mid_data["negotiation_tips"] == []
     assert len(mid_data["skill_roi"]) == 3
+
+
+async def test_p88_referral_get_dashboard_returns_share_url_without_500(
+    client: AsyncClient,
+) -> None:
+    sub_uid = uuid.uuid4()
+    user = User(
+        id=uuid.uuid4(),
+        supabase_uid=sub_uid,
+        email="refme@careeros.ai",
+        full_name="Ref Owner",
+        user_class="engineer",
+        is_active=True,
+    )
+    ref_account = ReferralAccount(
+        id=uuid.uuid4(),
+        user_id=user.id,
+        referral_code="CAREER-99AA88",
+        total_referrals=0,
+        total_premium_days_earned=0,
+        total_bonus_credits_earned=0,
+        created_at=datetime.now(UTC),
+    )
+    empty_scalars = MagicMock()
+    empty_scalars.all.return_value = []
+
+    db = MagicMock()
+    db.scalar = AsyncMock(side_effect=[user, ref_account, None])
+    db.scalars = AsyncMock(return_value=empty_scalars)
+    db.commit = AsyncMock()
+    app.dependency_overrides[get_db] = lambda: db
+
+    resp = await client.get(
+        "/api/v1/referral/me",
+        headers={"Authorization": f"Bearer {_make_jwt(str(sub_uid))}"},
+    )
+    assert resp.status_code == 200
+    data = resp.json()["data"]
+    assert data["referral_code"] == "CAREER-99AA88"
+    assert data["share_url"].endswith("/register?ref=CAREER-99AA88")
+
+
+async def test_p88_analytics_overview_masks_success_and_alerts_for_free_tier(
+    client: AsyncClient,
+) -> None:
+    sub_uid = uuid.uuid4()
+    user = User(
+        id=uuid.uuid4(),
+        supabase_uid=sub_uid,
+        email="freeanalytics@careeros.ai",
+        full_name="Free User",
+        user_class="engineer",
+        is_active=True,
+    )
+    free_sub = _make_subscription(user.id, "free")
+
+    empty_scalars = MagicMock()
+    empty_scalars.all.return_value = []
+    empty_exec = MagicMock()
+    empty_exec.all.return_value = []
+
+    db = MagicMock()
+    # Auth user -> subscription -> 5 latest models (analysis, roadmap, gap, interview, salary)
+    # -> event_count -> ai_count
+    db.scalar = AsyncMock(side_effect=[user, free_sub, None, None, None, None, None, 1, 1])
+    db.scalars = AsyncMock(return_value=empty_scalars)
+    db.execute = AsyncMock(return_value=empty_exec)
+    db.add = MagicMock()
+    db.commit = AsyncMock()
+    app.dependency_overrides[get_db] = lambda: db
+
+    with patch(
+        "app.modules.analytics.service.ProfileService.get_full_profile",
+        new=AsyncMock(return_value=_sample_profile()),
+    ):
+        resp = await client.get(
+            "/api/v1/analytics/overview",
+            headers={"Authorization": f"Bearer {_make_jwt(str(sub_uid))}"},
+        )
+    assert resp.status_code == 200
+    data = resp.json()["data"]
+    assert data["analytics_full_locked"] is True
+    assert data["health_score"] > 0
+    assert data["monthly_growth_sessions"] == 1
+    assert data["success_score"] is None
+    assert data["success_breakdown"] is None
+    assert data["alerts"] == []
+    assert data["goals"] == []

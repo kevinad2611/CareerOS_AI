@@ -197,7 +197,7 @@ export const careerGoalSchema = z.object({
 
 export const analyticsOverviewSchema = z.object({
   health_score: z.number().int(),
-  success_score: z.number().int(),
+  success_score: z.number().int().nullable().optional(),
   health_breakdown: z.object({
     resume: z.number().int(),
     skills: z.number().int(),
@@ -205,26 +205,32 @@ export const analyticsOverviewSchema = z.object({
     interview_readiness: z.number().int(),
     career_progress: z.number().int(),
   }),
-  success_breakdown: z.object({
-    income_growth: z.number().int(),
-    promotion_readiness: z.number().int(),
-    learning_achievement: z.number().int(),
-    interview_success: z.number().int(),
-  }),
+  success_breakdown: z
+    .object({
+      income_growth: z.number().int(),
+      promotion_readiness: z.number().int(),
+      learning_achievement: z.number().int(),
+      interview_success: z.number().int(),
+    })
+    .nullable()
+    .optional(),
   monthly_growth_sessions: z.number().int(),
   monthly_series: z.array(z.object({ month: z.string(), sessions: z.number().int() })),
-  alerts: z.array(
-    z.object({
-      code: z.string(),
-      severity: z.string(),
-      title_vi: z.string(),
-      title_en: z.string(),
-      description_vi: z.string(),
-      description_en: z.string(),
-      action_href: z.string(),
-    }),
-  ),
-  goals: z.array(careerGoalSchema),
+  alerts: z
+    .array(
+      z.object({
+        code: z.string(),
+        severity: z.string(),
+        title_vi: z.string(),
+        title_en: z.string(),
+        description_vi: z.string(),
+        description_en: z.string(),
+        action_href: z.string(),
+      }),
+    )
+    .default([]),
+  goals: z.array(careerGoalSchema).default([]),
+  analytics_full_locked: z.boolean().optional().default(false),
   calculated_at: z.string(),
 });
 

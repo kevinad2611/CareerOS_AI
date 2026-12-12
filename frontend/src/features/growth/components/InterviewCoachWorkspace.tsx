@@ -188,6 +188,34 @@ export function InterviewCoachWorkspace() {
     window.speechSynthesis.speak(utter);
   }
 
+  const typeLabelMap: Record<InterviewType, string> = isVi
+    ? {
+        hr: "Vòng HR",
+        technical: "Chuyên môn",
+        leadership: "Lãnh đạo",
+        voice: "Giọng nói",
+      }
+    : {
+        hr: "HR",
+        technical: "Technical",
+        leadership: "Leadership",
+        voice: "Voice",
+      };
+
+  const diffLabelMap: Record<InterviewDifficulty, string> = isVi
+    ? {
+        junior: "Junior",
+        mid: "Trung cấp",
+        senior: "Senior",
+        manager: "Quản lý / Giám đốc",
+      }
+    : {
+        junior: "Junior",
+        mid: "Mid-Level",
+        senior: "Senior",
+        manager: "Manager / Director",
+      };
+
   const interviewTypes: { id: InterviewType; label: string }[] = [
     { id: "hr", label: isVi ? "Vòng HR / Hành vi (STAR)" : "HR / Behavioral (STAR)" },
     { id: "technical", label: isVi ? "Vòng Chuyên môn (Technical)" : "Technical Deep-Dive" },
@@ -253,10 +281,11 @@ export function InterviewCoachWorkspace() {
                   className="flex h-10 w-full rounded-md border border-border bg-surface px-3 text-sm"
                 >
                   <option value="junior">Junior</option>
-                  <option value="mid">Mid-Level</option>
+                  <option value="mid">{isVi ? "Trung cấp (Mid-Level)" : "Mid-Level"}</option>
                   <option value="senior">Senior</option>
                   <option value="manager">
-                    Manager / Director{canLeadershipVoice ? "" : " [Professional]"}
+                    {isVi ? "Quản lý / Giám đốc" : "Manager / Director"}
+                    {canLeadershipVoice ? "" : " [Professional]"}
                   </option>
                 </select>
               </div>
@@ -305,7 +334,7 @@ export function InterviewCoachWorkspace() {
               variant={activeSessionId === s.session_id ? "default" : "outline"}
               onClick={() => setActiveSessionId(s.session_id)}
             >
-              {s.target_role} · {s.interview_type.toUpperCase()}
+              {s.target_role} · {typeLabelMap[s.interview_type]}
               {typeof s.overall_score === "number" ? ` (${s.overall_score}/100)` : ""}
             </Button>
           ))}
@@ -317,8 +346,8 @@ export function InterviewCoachWorkspace() {
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-4">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-base font-bold text-foreground">{activeSession.target_role}</h2>
-              <Badge variant="ai">{activeSession.interview_type.toUpperCase()}</Badge>
-              <Badge variant="outline">{activeSession.difficulty}</Badge>
+              <Badge variant="ai">{typeLabelMap[activeSession.interview_type]}</Badge>
+              <Badge variant="outline">{diffLabelMap[activeSession.difficulty]}</Badge>
               {typeof activeSession.overall_score === "number" ? (
                 <Badge variant="success" className="font-mono">
                   {isVi ? "Điểm tổng" : "Overall"}: {activeSession.overall_score}/100
@@ -398,11 +427,16 @@ export function InterviewCoachWorkspace() {
               <Card key={q.question_id}>
                 <CardHeader className="pb-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
                       <Badge variant="outline" className="font-mono">
                         Q{q.order_index}
                       </Badge>
-                      <Badge variant="default">{q.category}</Badge>
+                      <Badge
+                        variant="default"
+                        className="max-w-full shrink whitespace-normal break-words text-left leading-snug"
+                      >
+                        {q.category}
+                      </Badge>
                       <span className="text-xs text-text-secondary">{q.expected_competency}</span>
                     </div>
                     <Button
@@ -419,6 +453,9 @@ export function InterviewCoachWorkspace() {
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <Textarea
+                    id={`interview-answer-${q.question_id}`}
+                    name={`interview-answer-${q.question_id}`}
+                    aria-label={`${isVi ? "Câu trả lời cho câu hỏi" : "Answer for question"} ${q.order_index}`}
                     rows={4}
                     value={draft}
                     onChange={(e) =>

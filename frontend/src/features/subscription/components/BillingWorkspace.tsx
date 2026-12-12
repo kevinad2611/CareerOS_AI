@@ -215,7 +215,8 @@ export function BillingWorkspace() {
                 {t.quotaPolicy.usageLogTitle} ({sub?.billing_cycle_month ?? ""})
               </p>
               <Badge variant="outline" className="font-mono text-[11px]">
-                {used} {isVi ? "lượt thực tế" : "billable runs"}
+                {used}{" "}
+                {isVi ? "lượt thực tế" : used === 1 ? "billable run" : "billable runs"}
               </Badge>
             </div>
             {usageHistory.length === 0 ? (
@@ -521,7 +522,8 @@ export function BillingWorkspace() {
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="font-mono font-semibold text-foreground">
-                      {payment.amount.toLocaleString(dateLocale)} {payment.currency}
+                      {payment.amount.toLocaleString(dateLocale)}{" "}
+                      {isVi && payment.currency === "VND" ? "VNĐ" : payment.currency}
                     </span>
                     <Badge
                       variant={

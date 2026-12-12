@@ -117,7 +117,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
           <span className="truncate">{item.label}</span>
         </span>
         {item.badge ? (
-          <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-border bg-surface-muted px-1.5 py-0.5 text-[10px] font-semibold leading-none text-text-muted">
+          <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-border bg-surface-muted px-1.5 py-0.5 text-[10px] font-semibold leading-none text-text-secondary">
             {item.badge === "Premium" ? <Lock className="h-2.5 w-2.5" /> : null}
             {item.badge}
           </span>
@@ -171,8 +171,8 @@ export function DashboardShell({ children }: DashboardShellProps) {
                   : `${sub.days_remaining}d left · AI ∞`
                 : "AI ∞"
               : locale === "vi"
-                ? `${sub.ai_quota_remaining ?? 0}/${sub.ai_quota_limit} lượt AI`
-                : `${sub.ai_quota_remaining ?? 0}/${sub.ai_quota_limit} AI credits`
+                ? `Còn ${sub.ai_quota_remaining ?? 0}/${sub.ai_quota_limit} lượt AI`
+                : `${sub.ai_quota_remaining ?? 0}/${sub.ai_quota_limit} AI left`
             : "—"}
         </span>
         <span className="font-semibold text-primary">{t.shell.managePlan} →</span>

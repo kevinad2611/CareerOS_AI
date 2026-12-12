@@ -70,6 +70,12 @@ export function ResumeAnalyzerWorkspace() {
     setOutputLanguage(locale);
   }, [locale]);
 
+  useEffect(() => {
+    if (!targetRole && profileQuery.data?.target_role) {
+      setTargetRole(profileQuery.data.target_role);
+    }
+  }, [profileQuery.data?.target_role, targetRole]);
+
   const detailQuery = useResumeDetailQuery(selectedResumeId);
   const displayedAnalysis = activeAnalysis ?? detailQuery.data?.latest_analysis ?? null;
   const taxonomyBreadcrumb = getTaxonomyBreadcrumb(

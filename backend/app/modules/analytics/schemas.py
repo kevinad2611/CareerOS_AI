@@ -92,11 +92,12 @@ class TrackEventRequest(BaseModel):
 
 class AnalyticsOverviewResponse(BaseModel):
     health_score: int
-    success_score: int
+    success_score: int | None = None
     health_breakdown: HealthScoreBreakdown
-    success_breakdown: SuccessScoreBreakdown
+    success_breakdown: SuccessScoreBreakdown | None = None
     monthly_growth_sessions: int
     monthly_series: list[MonthlyGrowthSessionPoint]
-    alerts: list[CareerAlertItem]
-    goals: list[CareerGoalResponse]
+    alerts: list[CareerAlertItem] = Field(default_factory=list)
+    goals: list[CareerGoalResponse] = Field(default_factory=list)
+    analytics_full_locked: bool = False
     calculated_at: datetime

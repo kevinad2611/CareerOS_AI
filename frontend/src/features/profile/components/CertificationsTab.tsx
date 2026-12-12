@@ -84,40 +84,54 @@ export function CertificationsTab({ items, onChange }: CertificationsTabProps) {
 
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-1.5">
-                  <Label>{t.name} *</Label>
+                  <Label htmlFor={`cert-name-${index}`}>{t.name} *</Label>
                   <Input
+                    id={`cert-name-${index}`}
+                    name={`cert_name_${index}`}
                     value={cert.name}
                     onChange={(e) => handleUpdate(index, { name: e.target.value })}
-                    placeholder="e.g. AWS Solutions Architect Associate"
+                    placeholder={
+                      isVi
+                        ? "VD: AWS Solutions Architect Associate"
+                        : "e.g. AWS Solutions Architect Associate"
+                    }
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>{t.issuer} *</Label>
+                  <Label htmlFor={`cert-issuer-${index}`}>{t.issuer} *</Label>
                   <Input
+                    id={`cert-issuer-${index}`}
+                    name={`cert_issuer_${index}`}
                     value={cert.issuer}
                     onChange={(e) => handleUpdate(index, { issuer: e.target.value })}
-                    placeholder="e.g. Amazon Web Services"
+                    placeholder={isVi ? "VD: Amazon Web Services" : "e.g. Amazon Web Services"}
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>{t.issueDate}</Label>
+                  <Label htmlFor={`cert-issue-${index}`}>{t.issueDate}</Label>
                   <Input
+                    id={`cert-issue-${index}`}
+                    name={`cert_issue_${index}`}
                     type="date"
                     value={cert.issue_date ?? ""}
                     onChange={(e) => handleUpdate(index, { issue_date: e.target.value || null })}
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>{t.expiryDate}</Label>
+                  <Label htmlFor={`cert-expiry-${index}`}>{t.expiryDate}</Label>
                   <Input
+                    id={`cert-expiry-${index}`}
+                    name={`cert_expiry_${index}`}
                     type="date"
                     value={cert.expiry_date ?? ""}
                     onChange={(e) => handleUpdate(index, { expiry_date: e.target.value || null })}
                   />
                 </div>
                 <div className="space-y-1.5 md:col-span-2">
-                  <Label>{t.credentialUrl}</Label>
+                  <Label htmlFor={`cert-url-${index}`}>{t.credentialUrl}</Label>
                   <Input
+                    id={`cert-url-${index}`}
+                    name={`cert_url_${index}`}
                     value={cert.credential_url ?? ""}
                     onChange={(e) =>
                       handleUpdate(index, { credential_url: e.target.value || null })

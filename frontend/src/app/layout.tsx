@@ -19,9 +19,9 @@ const jetBrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "CareerOS AI — AI Career Platform for IT & Engineering",
+  title: "CareerOS AI — Nền tảng AI Phát triển Sự nghiệp Đa ngành",
   description:
-    "ATS Resume Analysis in under 10s, 12-Month Career Roadmap, Skill Gap Analysis, and Bilingual VI/EN Portfolio Website + PDF + QR Code.",
+    "Phân tích CV chuẩn ATS dưới 10s, Lộ trình sự nghiệp 12 tháng, Phỏng vấn AI, Trí tuệ Lương và Portfolio song ngữ VI/EN + PDF + QR Code cho 4 Nhóm ngành lớn.",
 };
 
 interface RootLayoutProps {
