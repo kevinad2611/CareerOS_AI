@@ -103,20 +103,21 @@ export function DashboardShell({ children }: DashboardShellProps) {
       <Link
         key={item.href}
         href={item.href}
+        title={item.label}
         onClick={() => setMobileMenuOpen(false)}
         className={cn(
-          "flex min-h-[40px] items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+          "flex min-h-[38px] items-center justify-between gap-1.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors",
           active
             ? "bg-primary-soft text-primary"
             : "text-text-secondary hover:bg-surface-muted hover:text-foreground",
         )}
       >
-        <span className="flex min-w-0 items-center gap-3">
+        <span className="flex min-w-0 items-center gap-2.5">
           <Icon className="h-4 w-4 shrink-0" />
           <span className="truncate">{item.label}</span>
         </span>
         {item.badge ? (
-          <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-border bg-surface-muted px-1.5 py-0.5 text-[10px] font-semibold text-text-muted">
+          <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-border bg-surface-muted px-1.5 py-0.5 text-[10px] font-semibold leading-none text-text-muted">
             {item.badge === "Premium" ? <Lock className="h-2.5 w-2.5" /> : null}
             {item.badge}
           </span>
@@ -194,15 +195,15 @@ export function DashboardShell({ children }: DashboardShellProps) {
 
   return (
     <div className="flex min-h-screen bg-background">
-      <aside className="hidden w-[260px] shrink-0 flex-col border-r border-border bg-surface lg:flex">
-        <div className="flex h-16 items-center gap-2 border-b border-border px-5">
+      <aside className="sticky top-0 hidden h-screen w-[288px] shrink-0 flex-col border-r border-border bg-surface lg:flex">
+        <div className="flex h-16 shrink-0 items-center gap-2 border-b border-border px-5">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-white">
             <Sparkles className="h-4 w-4" />
           </span>
           <span className="text-base font-bold text-foreground">CareerOS AI</span>
         </div>
         {navContent}
-        <div className="border-t border-border p-3">
+        <div className="shrink-0 border-t border-border p-3">
           {tierCard}
           <Button
             variant="ghost"
@@ -222,8 +223,8 @@ export function DashboardShell({ children }: DashboardShellProps) {
             className="fixed inset-0 bg-secondary/50"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <aside className="relative z-10 flex w-[260px] flex-col bg-surface shadow-xl">
-            <div className="flex h-16 items-center justify-between border-b border-border px-5">
+          <aside className="relative z-10 flex w-[288px] flex-col bg-surface shadow-xl">
+            <div className="flex h-16 shrink-0 items-center justify-between border-b border-border px-5">
               <span className="text-base font-bold text-foreground">CareerOS AI</span>
               <button
                 type="button"
