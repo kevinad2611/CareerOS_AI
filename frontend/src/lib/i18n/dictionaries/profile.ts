@@ -101,6 +101,65 @@ export const profileDict = {
       credentialUrl: "Link xác thực chứng chỉ",
       remove: "Xóa",
     },
+    wizard: {
+      guidedBadge: "Khởi tạo 5 bước",
+      freeEditBadge: "Chỉnh sửa tự do 5 bước",
+      guidedHint:
+        "Hoàn thành lần lượt Bước 1 → 5 (hoặc bỏ qua bước tùy chọn) để mở khóa chế độ chỉnh sửa tự do.",
+      stepPrefix: "Bước",
+      stepOf: (current: number, total: number) => `Bước ${current} / ${total}`,
+      requiredTag: "Bắt buộc",
+      optionalTag: "Tùy chọn",
+      statuses: {
+        completed: "Hoàn thành",
+        active: "Đang thực hiện",
+        skipped: "Đã bỏ qua",
+        locked: "Bị khóa",
+        pending: "Chưa điền",
+      },
+      stepGuides: {
+        personal:
+          "Điền Họ và tên, Nhóm ngành nghề (Cấp 1) và Vị trí mục tiêu, sau đó bấm \"Lưu & Tiếp tục\" để mở khóa Bước 2.",
+        experiences:
+          "Thêm lịch sử công việc nổi bật hoặc bấm \"Bỏ qua bước này\" nếu bạn là sinh viên / chưa có kinh nghiệm chính thức.",
+        educations:
+          "Cập nhật trường học và bằng cấp của bạn, hoặc bấm \"Bỏ qua bước này\" để chuyển sang Bước 4.",
+        skills:
+          "Chọn nhanh kỹ năng theo ngành hoặc thêm thủ công để tăng điểm ATS (+20%), hoặc bấm \"Bỏ qua bước này\".",
+        certifications:
+          "Bổ sung chứng chỉ chuyên môn (nếu có) và bấm \"Hoàn tất & Lưu Hồ sơ\" để mở khóa chế độ chỉnh sửa tự do 5 bước.",
+      },
+      backBtn: "Quay lại",
+      skipBtn: "Bỏ qua bước này",
+      saveOnlyBtn: "Lưu thay đổi",
+      saveContinueBtn: "Lưu & Tiếp tục",
+      finishBtn: "Hoàn tất & Lưu Hồ sơ",
+      missingHint: (stepLabel: string, pts: number) =>
+        `Bổ sung mục "${stepLabel}" (+${pts}%) để tiến gần 100%`,
+      lockedReason: (targetNum: number, targetLabel: string, reqNum: number, reqLabel: string) =>
+        reqNum === 1
+          ? `Chưa thể nhảy tới Bước ${targetNum} (${targetLabel}). Vui lòng hoàn thành Bước 1 (${reqLabel}) và bấm "Lưu & Tiếp tục" để mở khóa bước tiếp theo.`
+          : `Chưa thể nhảy tới Bước ${targetNum} (${targetLabel}). Vui lòng hoàn thành hoặc bỏ qua Bước ${reqNum} (${reqLabel}) trước theo đúng trình tự 1 → 5.`,
+      unsavedGuardTitle: (targetLabel: string) =>
+        `Bạn có thay đổi chưa lưu ở bước hiện tại. Bạn muốn xử lý thế nào trước khi chuyển sang "${targetLabel}"?`,
+      unsavedSaveAndGo: "Lưu & Chuyển bước",
+      unsavedDiscardAndGo: "Bỏ thay đổi & Chuyển",
+      unsavedStay: "Ở lại bước hiện tại",
+      draftRestoredTitle: "Đã khôi phục bản nháp chưa lưu từ trình duyệt.",
+      draftDiscardBtn: "Hủy nháp",
+      unsavedBadge: "Có thay đổi chưa lưu",
+      completedTitle: "Thiết lập Hồ sơ 5 bước đã hoàn tất!",
+      completedDesc:
+        "Dữ liệu của bạn đã sẵn sàng cho Phân tích CV ATS, Lộ trình sự nghiệp 12 tháng và Portfolio song ngữ.",
+      ctaResume: "Phân tích & Tạo CV ATS",
+      ctaCareer: "Tạo Lộ trình 12 tháng",
+      ctaPortfolio: "Xuất bản Portfolio",
+      positioningChangedBanner:
+        "Bạn vừa cập nhật Nhóm ngành nghề hoặc Vị trí mục tiêu ở Bước 1. Hãy rà soát danh sách kỹ năng bên dưới để tối ưu điểm ATS (dữ liệu cũ vẫn được giữ nguyên).",
+      quickSkillsTitle: "Gợi ý kỹ năng nhanh theo ngành nghề (0 lượt AI · bấm để thêm):",
+      extractFromCvLink: "Hoặc trích xuất kỹ năng tự động từ CV",
+      linkedinCollapseHint: "Nhập & Đồng bộ nhanh từ LinkedIn PDF / văn bản (Premium Tháng+)",
+    },
   },
   en: {
     pageTitle: "Career Profile",
@@ -201,6 +260,65 @@ export const profileDict = {
       expiryDate: "Expiry Date",
       credentialUrl: "Credential Verification URL",
       remove: "Remove",
+    },
+    wizard: {
+      guidedBadge: "5-Step Guided Setup",
+      freeEditBadge: "5-Step Free Edit",
+      guidedHint:
+        "Complete Steps 1 → 5 sequentially (or skip optional steps) to unlock free editing across all tabs.",
+      stepPrefix: "Step",
+      stepOf: (current: number, total: number) => `Step ${current} of ${total}`,
+      requiredTag: "Required",
+      optionalTag: "Optional",
+      statuses: {
+        completed: "Completed",
+        active: "In Progress",
+        skipped: "Skipped",
+        locked: "Locked",
+        pending: "Not filled",
+      },
+      stepGuides: {
+        personal:
+          "Fill in Full Name, Level 1 Industry Group, and Target Role, then click \"Save & Continue\" to unlock Step 2.",
+        experiences:
+          "Add your work history with quantified impact, or click \"Skip this step\" if you are a student or entry-level candidate.",
+        educations:
+          "Add your university or training degrees, or click \"Skip this step\" to proceed to Step 4.",
+        skills:
+          "Quick-pick industry skills or enter them manually for +20% completeness, or click \"Skip this step\".",
+        certifications:
+          "Add relevant certifications (if any) and click \"Complete & Save Profile\" to unlock 5-Step Free Edit mode.",
+      },
+      backBtn: "Back",
+      skipBtn: "Skip this step",
+      saveOnlyBtn: "Save Changes",
+      saveContinueBtn: "Save & Continue",
+      finishBtn: "Complete & Save Profile",
+      missingHint: (stepLabel: string, pts: number) =>
+        `Complete "${stepLabel}" (+${pts}%) to reach 100%`,
+      lockedReason: (targetNum: number, targetLabel: string, reqNum: number, reqLabel: string) =>
+        reqNum === 1
+          ? `Cannot jump to Step ${targetNum} (${targetLabel}) yet. Complete Step 1 (${reqLabel}) and click "Save & Continue" to unlock the next step.`
+          : `Cannot jump to Step ${targetNum} (${targetLabel}) yet. Complete or skip Step ${reqNum} (${reqLabel}) first to follow the 1 → 5 sequence.`,
+      unsavedGuardTitle: (targetLabel: string) =>
+        `You have unsaved changes on the current step. How would you like to proceed before moving to "${targetLabel}"?`,
+      unsavedSaveAndGo: "Save & Switch",
+      unsavedDiscardAndGo: "Discard & Switch",
+      unsavedStay: "Stay on this step",
+      draftRestoredTitle: "Restored your unsaved local draft.",
+      draftDiscardBtn: "Discard draft",
+      unsavedBadge: "Unsaved changes",
+      completedTitle: "5-Step Profile Setup Complete!",
+      completedDesc:
+        "Your structured career profile is ready for ATS CV Generation, 12-Month Career Roadmaps, and Bilingual Portfolios.",
+      ctaResume: "Analyze & Build ATS CV",
+      ctaCareer: "Build 12-Month Roadmap",
+      ctaPortfolio: "Publish Portfolio",
+      positioningChangedBanner:
+        "You recently updated your Industry Taxonomy or Target Role in Step 1. Review your skills below to stay ATS-aligned (existing skills were preserved).",
+      quickSkillsTitle: "Quick industry skill suggestions (0 AI credits · click to add):",
+      extractFromCvLink: "Or extract skills automatically from your CV",
+      linkedinCollapseHint: "Quick Import & Sync from LinkedIn PDF / text (Monthly Premium+)",
     },
   },
 } as const;

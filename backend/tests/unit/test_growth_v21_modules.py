@@ -809,3 +809,83 @@ async def test_p88_analytics_overview_masks_success_and_alerts_for_free_tier(
     assert data["success_breakdown"] is None
     assert data["alerts"] == []
     assert data["goals"] == []
+
+
+async def test_p810_linkedin_sync_calls_update_full_profile_without_500(
+    client: AsyncClient,
+) -> None:
+    from app.modules.linkedin.models import LinkedInImport
+
+    sub_uid = uuid.uuid4()
+    user = User(
+        id=uuid.uuid4(),
+        supabase_uid=sub_uid,
+        email="lisync@careeros.ai",
+        full_name="Hung",
+        user_class="it_manager",
+        is_active=True,
+    )
+    prem_sub = _make_subscription(user.id, "monthly_premium")
+    import_id = uuid.uuid4()
+    import_row = LinkedInImport(
+        id=import_id,
+        user_id=user.id,
+        source_type="pasted_text",
+        linkedin_url="https://linkedin.com/in/tranmanhhung",
+        raw_char_count=200,
+        normalized_data={
+            "headline": "IT Infrastructure Manager",
+            "location": "Ho Chi Minh City, Vietnam",
+            "summary": "Hands-on IT/OT leader.",
+            "skills": ["Microsoft 365", "ITIL 4"],
+            "experiences": [],
+            "educations": [],
+            "certifications": [],
+        },
+        diff_summary={
+            "new_skills": ["ITIL 4"],
+            "existing_skills_matched": 1,
+            "new_experiences_count": 0,
+            "new_educations_count": 0,
+            "new_certifications_count": 0,
+            "will_update_headline": True,
+            "will_update_bio": True,
+            "will_update_location": False,
+        },
+        status="pending_sync",
+        created_at=datetime.now(UTC),
+    )
+
+    db = MagicMock()
+    # Auth user -> require_entitlement subscription -> LinkedInImport row
+    db.scalar = AsyncMock(side_effect=[user, prem_sub, import_row])
+    db.commit = AsyncMock()
+    app.dependency_overrides[get_db] = lambda: db
+
+    update_mock = AsyncMock(return_value=_sample_profile())
+    with (
+        patch(
+            "app.modules.linkedin.service.ProfileService.get_full_profile",
+            new=AsyncMock(return_value=_sample_profile()),
+        ),
+        patch(
+            "app.modules.linkedin.service.ProfileService.update_full_profile",
+            new=update_mock,
+        ),
+    ):
+        resp = await client.post(
+            f"/api/v1/linkedin/sync/{import_id}",
+            headers={"Authorization": f"Bearer {_make_jwt(str(sub_uid))}"},
+            json={
+                "sync_profile_fields": True,
+                "sync_experiences": True,
+                "sync_educations": True,
+                "sync_skills": True,
+                "sync_certifications": True,
+            },
+        )
+    assert resp.status_code == 200
+    assert resp.json()["data"]["status"] == "synced"
+    update_mock.assert_awaited_once()
+    merged_req = update_mock.await_args.args[2]
+    assert [s.name for s in merged_req.skills] == ["Microsoft 365", "ITIL 4"]

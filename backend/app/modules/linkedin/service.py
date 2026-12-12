@@ -300,7 +300,7 @@ class LinkedInService:
             certifications=merged_certs,
         )
 
-        await ProfileService.upsert_profile(
+        await ProfileService.update_full_profile(
             db,
             user,
             update_req,

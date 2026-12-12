@@ -96,18 +96,25 @@ class ProfileService:
         educations_count: int,
         skills_count: int,
         certifications_count: int,
+        industry_group_code: str | None = None,
     ) -> int:
-        score = 0
+        # Step 1 (Personal & Positioning): up to 30%
+        step1_score = 0
         if full_name.strip():
-            score += 10
+            step1_score += 10
+        if industry_group_code and industry_group_code.strip():
+            step1_score += 5
         if title and title.strip():
-            score += 5
+            step1_score += 5
         if current_role and current_role.strip():
-            score += 5
+            step1_score += 5
         if target_role and target_role.strip():
-            score += 5
+            step1_score += 5
         if bio and bio.strip():
-            score += 5
+            step1_score += 5
+        score = min(step1_score, 30)
+
+        # Steps 2..5: 25% + 15% + 20% + 10% = 70%
         if experiences_count > 0:
             score += 25
         if educations_count > 0:
@@ -441,6 +448,7 @@ class ProfileService:
             educations_count=len(saved_educations),
             skills_count=len(saved_skills),
             certifications_count=len(saved_certifications),
+            industry_group_code=payload.industry_group_code,
         )
 
         await AuditService.log_event(

@@ -362,3 +362,58 @@ async def test_career_taxonomy_endpoint_and_hierarchy_validation(client: AsyncCl
     )
     assert bad_resp.status_code == 422
     assert bad_resp.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+def test_p810_completeness_score_preserves_15pct_initial_taxonomy_and_5_step_weights() -> None:
+    from app.modules.profile.service import ProfileService
+
+    # Newly registered user with full_name + industry_group_code -> 15% (never drops below initial)
+    assert (
+        ProfileService.calculate_completeness_score(
+            full_name="New Member",
+            title=None,
+            current_role=None,
+            target_role=None,
+            bio=None,
+            experiences_count=0,
+            educations_count=0,
+            skills_count=0,
+            certifications_count=0,
+            industry_group_code="tech-data",
+        )
+        == 15
+    )
+
+    # Step 1 complete is capped at 30% even when all 6 personal fields are filled
+    assert (
+        ProfileService.calculate_completeness_score(
+            full_name="Full Step1",
+            title="IT Manager",
+            current_role="IT Specialist",
+            target_role="IT Manager",
+            bio="Experienced IT leader.",
+            experiences_count=0,
+            educations_count=0,
+            skills_count=0,
+            certifications_count=0,
+            industry_group_code="tech-data",
+        )
+        == 30
+    )
+
+    # 30 + 25 + 15 + 0 (missing skills) + 10 = 80%
+    assert (
+        ProfileService.calculate_completeness_score(
+            full_name="Hung",
+            title="IT Specialist",
+            current_role="IT Specialist",
+            target_role="IT Manager",
+            bio="Experienced IT leader.",
+            experiences_count=1,
+            educations_count=1,
+            skills_count=0,
+            certifications_count=4,
+            industry_group_code="tech-data",
+        )
+        == 80
+    )

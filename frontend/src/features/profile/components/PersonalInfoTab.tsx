@@ -10,9 +10,14 @@ import { CareerTaxonomySelector } from "./CareerTaxonomySelector";
 interface PersonalInfoTabProps {
   data: ProfileFormData;
   onChange: (patch: Partial<ProfileFormData>) => void;
+  requirePositioning?: boolean;
 }
 
-export function PersonalInfoTab({ data, onChange }: PersonalInfoTabProps) {
+export function PersonalInfoTab({
+  data,
+  onChange,
+  requirePositioning = false,
+}: PersonalInfoTabProps) {
   const { locale } = useI18n();
   const t = getProfileDict(locale).personal;
 
@@ -65,7 +70,10 @@ export function PersonalInfoTab({ data, onChange }: PersonalInfoTabProps) {
       </div>
 
       <div className="min-w-0 space-y-1.5">
-        <Label htmlFor="prof-target-role">{t.targetRole}</Label>
+        <Label htmlFor="prof-target-role">
+          {t.targetRole}
+          {requirePositioning ? " *" : ""}
+        </Label>
         <Input
           id="prof-target-role"
           value={data.target_role ?? ""}

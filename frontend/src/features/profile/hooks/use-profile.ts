@@ -31,6 +31,7 @@ export function useUpdateUserProfileMutation() {
     mutationFn: (payload: ProfileFormData) => updateUserProfile(payload),
     onSuccess: (updated) => {
       queryClient.setQueryData(PROFILE_QUERY_KEY, updated);
+      void queryClient.invalidateQueries({ queryKey: ["analytics-overview"] });
       toast.success(t.savedToast);
     },
     onError: (error) => {

@@ -271,3 +271,19 @@
   - **Song ngữ VI ↔ EN triệt để & đồng bộ `document.title`:** Sửa sót `"Premium Tháng+"` ở chế độ `[EN]` (`LinkedInImportCard.tsx`), Việt hóa placeholder tab Kinh nghiệm & Chứng chỉ (`VD: ...`), Việt hóa tùy chọn độ khó `/interview`, gỡ nhãn `"MVP 1.0"` ở Auth và đồng bộ `document.title` live theo nút `VI | EN` trên toàn bộ 14 trang.
   - **Font & WCAG 2.1 AA:** Xác minh `Plus Jakarta Sans` & `JetBrains Mono` tải đủ 100% dấu tiếng Việt; nâng tương phản `--color-text-muted` (`#94A3B8` → `#64748B`, `4.76:1`), chỉnh badge Sidebar sang `text-text-secondary` (`6.9:1`), và gắn đầy đủ `htmlFor`/`id`/`name` cho toàn bộ 45 ô nhập liệu trên `/profile` (`0` ô thiếu nhãn).
   - *Verify:* `npx tsc --noEmit` (0 lỗi), `npm run lint` (0 lỗi), `npm run build` (`20/20` routes), Chrome re-verify 100% PASS.
+- [x] **P8.10 (Quy trình 5 Bước Hồ sơ Sự nghiệp `/profile` + Sửa lỗi 500 LinkedIn Sync):**
+  - **Backend Fixes:** Sửa lỗi `AttributeError` 500 tại `LinkedInService.sync_to_profile` (`ProfileService.upsert_profile` → `ProfileService.update_full_profile`); chuẩn hóa trọng số `calculate_completeness_score()` 5 bước (`30% / 25% / 15% / 20% / 10%`, cộng `+5%` cho `industry_group_code` không tụt điểm từ `15%` khởi tạo); bổ sung unit tests (`80/80 passed`).
+  - **Frontend 5-Step Profile Wizard (`ProfileStepperNav`, `ProfileStepFooter`, `useProfileWizard`):**
+    + Hỗ trợ 2 chế độ tự động: **Guided Onboarding Mode** (khóa tuần tự khi tài khoản mới chưa xong Bước 1) và **Free-Edit Mode** (mở tự do cả 5 bước khi đã có dữ liệu Bước 2–5), kèm thanh trọng số `%` từng bước và nút nhảy nhanh tới mục còn thiếu (`+20% để đạt 100%`).
+    + Chống mất dữ liệu bằng cờ `isDirty` (upload Avatar / refetch không ghi đè form), tự động lưu/khôi phục bản nháp `localStorage`, validate theo phạm vi bước hiện tại song ngữ VI/EN (khớp `expiry_date >= issue_date` & max length Backend), và invalidate `["analytics-overview"]` ngay sau khi lưu.
+    + Nâng cấp `SkillsTab` (bổ sung `category`, chip gợi ý kỹ năng nhanh **0 lượt AI** theo 4 Nhóm ngành lớn, cảnh báo nhẹ BR-03 khi đổi ngành nghề ở Bước 1) và `LinkedInImportCard` dạng Collapsible Quick-Start Banner gọn gàng.
+  - *Verify:* `ruff check .` (0 lỗi), `pytest -q` (`80/80 passed`), `npx tsc --noEmit` (0 lỗi), `npm run lint` (0 lỗi), `npm run build` (`20/20` routes), Chrome E2E verify Desktop & Mobile 390px.
+
+- [x] **P8.11 (Siết khóa tuần tự 5 bước `/profile` — chống nhảy bước & mất dữ liệu):**
+  - **Khóa tuần tự chặt (BR-01/BR-02):** Tài khoản mới chỉ mở Bước `N+1` sau khi Bước `N` được *Lưu & Tiếp tục* hoặc *Bỏ qua* (Bước 1 bắt buộc: `Họ và tên` ≥ 2 ký tự + `Nhóm ngành Cấp 1` + `Vị trí mục tiêu`). Free-Edit Mode chỉ mở khi đã có nền tảng + dữ liệu Bước 2–5, hoặc đã *Hoàn tất* Bước 5 (ghi nhớ bằng `careeros_profile_onboarded_v1`). Đã loại bỏ lỗ hổng cũ: chỉ cần lưu Bước 1 là mở cả 5 bước.
+  - **Bước bị khóa vẫn bấm được nhưng hiển thị lý do** (`lockedReason`) thay vì `disabled` im lặng.
+  - **Chặn mất dữ liệu khi chuyển bước:** so sánh dữ liệu bước hiện tại với `serverSnapshot` (`isCurrentStepDirty`); nếu có thay đổi chưa lưu khi bấm Stepper / `Quay lại` / `Bỏ qua` → hộp xác nhận 3 lựa chọn: *Lưu & Chuyển bước* / *Bỏ thay đổi & Chuyển* / *Ở lại*.
+  - **Trạng thái Stepper 5 loại:** `Hoàn thành` / `Đang thực hiện` / `Đã bỏ qua` / `Bị khóa` / `Chưa điền` + nhãn `Có thay đổi chưa lưu`; điểm từng bước tính từ dữ liệu đã lưu nên tổng luôn khớp thanh `%` đầu trang.
+  - **Tiêu đề bước hiện tại:** `Bước X / 5 · Tên bước · Bắt buộc/Tùy chọn` + hướng dẫn ngắn song ngữ VI/EN.
+  - **BR-03:** Đổi `Nhóm ngành` hoặc `Vị trí mục tiêu` ở Bước 1 → luôn bật nhắc rà soát Bước 4 (giữ nguyên dữ liệu các bước sau).
+  - *Verify:* `npx tsc --noEmit` (0 lỗi), `npm run lint` (0 lỗi), Chrome Desktop & Mobile 390px VI/EN.
